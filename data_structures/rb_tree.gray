@@ -1,0 +1,303 @@
+// Red-Black Tree
+// A red-black tree is a self-balancing BST with coloring rules that keep height
+// roughly O(log n). Insert/delete fixups restore those rules after changes.
+
+import @arrays
+
+const RED i64 = 0
+const BLACK i64 = 1
+
+const RBNode struct {
+    key i64
+    value i64
+    color i64
+    left ^RBNode
+    right ^RBNode
+    parent ^RBNode
+}
+
+const RBTree struct {
+    root ^RBNode
+}
+
+do rb_new() -> RBTree { return RBTree{root: nil} }
+
+do rb_is_red(node ^RBNode) -> bool {
+    if node == nil { return false }
+    return node^.color == RED
+}
+
+do rb_left_rotate(&self RBTree, x ^RBNode) {
+    mut y ^RBNode = x^.right
+    x^.right = y^.left
+    if y^.left != nil { y^.left^.parent = x }
+    y^.parent = x^.parent
+    if x^.parent == nil { self.root = y }
+    or x == x^.parent^.left { x^.parent^.left = y }
+    otherwise { x^.parent^.right = y }
+    y^.left = x
+    x^.parent = y
+}
+
+do rb_right_rotate(&self RBTree, x ^RBNode) {
+    mut y ^RBNode = x^.left
+    x^.left = y^.right
+    if y^.right != nil { y^.right^.parent = x }
+    y^.parent = x^.parent
+    if x^.parent == nil { self.root = y }
+    or x == x^.parent^.right { x^.parent^.right = y }
+    otherwise { x^.parent^.left = y }
+    y^.right = x
+    x^.parent = y
+}
+
+do rb_insert_fixup(&self RBTree, z ^RBNode) {
+    mut n ^RBNode = z
+    for n^.parent != nil && rb_is_red(n^.parent) {
+        if n^.parent == n^.parent^.parent^.left {
+            mut y ^RBNode = n^.parent^.parent^.right
+            if rb_is_red(y) {
+                n^.parent^.color = BLACK
+                y^.color = BLACK
+                n^.parent^.parent^.color = RED
+                n = n^.parent^.parent
+            } otherwise {
+                if n == n^.parent^.right {
+                    n = n^.parent
+                    rb_left_rotate(self, n)
+                }
+                n^.parent^.color = BLACK
+                n^.parent^.parent^.color = RED
+                rb_right_rotate(self, n^.parent^.parent)
+            }
+        } otherwise {
+            mut y ^RBNode = n^.parent^.parent^.left
+            if rb_is_red(y) {
+                n^.parent^.color = BLACK
+                y^.color = BLACK
+                n^.parent^.parent^.color = RED
+                n = n^.parent^.parent
+            } otherwise {
+                if n == n^.parent^.left {
+                    n = n^.parent
+                    rb_right_rotate(self, n)
+                }
+                n^.parent^.color = BLACK
+                n^.parent^.parent^.color = RED
+                rb_left_rotate(self, n^.parent^.parent)
+            }
+        }
+        if n == self.root { break }
+    }
+    self.root^.color = BLACK
+}
+
+do rb_insert(&self RBTree, key i64, value i64) {
+    mut z ^RBNode = new(RBNode)
+    z^.key = key
+    z^.value = value
+    z^.color = RED
+    z^.left = nil
+    z^.right = nil
+    z^.parent = nil
+
+    mut y ^RBNode = nil
+    mut x ^RBNode = self.root
+    for x != nil {
+        y = x
+        if z^.key < x^.key { x = x^.left }
+        or z^.key > x^.key { x = x^.right }
+        otherwise { x^.value = value; return }
+    }
+
+    z^.parent = y
+    if y == nil { self.root = z }
+    or z^.key < y^.key { y^.left = z }
+    otherwise { y^.right = z }
+
+    rb_insert_fixup(self, z)
+}
+
+do rb_find_node(node ^RBNode, key i64) -> ^RBNode {
+    mut cur ^RBNode = node
+    for cur != nil {
+        if key == cur^.key { return cur }
+        if key < cur^.key { cur = cur^.left } otherwise { cur = cur^.right }
+    }
+    return nil
+}
+
+do rb_find(self RBTree, key i64) -> (i64, bool) {
+    mut n ^RBNode = rb_find_node(self.root, key)
+    if n == nil { return 0, false }
+    return n^.value, true
+}
+
+do rb_minimum(node ^RBNode) -> ^RBNode {
+    mut cur ^RBNode = node
+    for cur != nil && cur^.left != nil { cur = cur^.left }
+    return cur
+}
+
+do rb_transplant(&self RBTree, u ^RBNode, v ^RBNode) {
+    if u^.parent == nil { self.root = v }
+    or u == u^.parent^.left { u^.parent^.left = v }
+    otherwise { u^.parent^.right = v }
+    if v != nil { v^.parent = u^.parent }
+}
+
+do rb_delete_fixup(&self RBTree, x ^RBNode, x_parent ^RBNode) {
+    mut node ^RBNode = x
+    mut parent ^RBNode = x_parent
+
+    for node != self.root && !rb_is_red(node) {
+        if node == parent^.left {
+            mut w ^RBNode = parent^.right
+            if rb_is_red(w) {
+                w^.color = BLACK
+                parent^.color = RED
+                rb_left_rotate(self, parent)
+                w = parent^.right
+            }
+            if !rb_is_red(w^.left) && !rb_is_red(w^.right) {
+                w^.color = RED
+                node = parent
+                parent = node^.parent
+            } otherwise {
+                if !rb_is_red(w^.right) {
+                    if w^.left != nil { w^.left^.color = BLACK }
+                    w^.color = RED
+                    rb_right_rotate(self, w)
+                    w = parent^.right
+                }
+                w^.color = parent^.color
+                parent^.color = BLACK
+                if w^.right != nil { w^.right^.color = BLACK }
+                rb_left_rotate(self, parent)
+                node = self.root
+                parent = nil
+            }
+        } otherwise {
+            mut w ^RBNode = parent^.left
+            if rb_is_red(w) {
+                w^.color = BLACK
+                parent^.color = RED
+                rb_right_rotate(self, parent)
+                w = parent^.left
+            }
+            if !rb_is_red(w^.right) && !rb_is_red(w^.left) {
+                w^.color = RED
+                node = parent
+                parent = node^.parent
+            } otherwise {
+                if !rb_is_red(w^.left) {
+                    if w^.right != nil { w^.right^.color = BLACK }
+                    w^.color = RED
+                    rb_left_rotate(self, w)
+                    w = parent^.left
+                }
+                w^.color = parent^.color
+                parent^.color = BLACK
+                if w^.left != nil { w^.left^.color = BLACK }
+                rb_right_rotate(self, parent)
+                node = self.root
+                parent = nil
+            }
+        }
+        if parent == nil { break }
+    }
+    if node != nil { node^.color = BLACK }
+}
+
+do rb_delete(&self RBTree, key i64) {
+    mut z ^RBNode = rb_find_node(self.root, key)
+    if z == nil { return }
+
+    mut y ^RBNode = z
+    mut y_original_color i64 = y^.color
+    mut x ^RBNode = nil
+    mut x_parent ^RBNode = nil
+
+    if z^.left == nil {
+        x = z^.right
+        x_parent = z^.parent
+        rb_transplant(self, z, z^.right)
+    } or z^.right == nil {
+        x = z^.left
+        x_parent = z^.parent
+        rb_transplant(self, z, z^.left)
+    } otherwise {
+        y = rb_minimum(z^.right)
+        y_original_color = y^.color
+        x = y^.right
+        if y^.parent == z {
+            x_parent = y
+            if x != nil { x^.parent = y }
+        } otherwise {
+            x_parent = y^.parent
+            rb_transplant(self, y, y^.right)
+            y^.right = z^.right
+            y^.right^.parent = y
+        }
+        rb_transplant(self, z, y)
+        y^.left = z^.left
+        y^.left^.parent = y
+        y^.color = z^.color
+    }
+
+    if y_original_color == BLACK { rb_delete_fixup(self, x, x_parent) }
+}
+
+do rb_inorder(node ^RBNode, &out [i64]) {
+    if node == nil { return }
+    rb_inorder(node^.left, out)
+    arrays.append(out, node^.value)
+    rb_inorder(node^.right, out)
+}
+
+do rb_values(self RBTree) -> [i64] {
+    mut out [i64] = {}
+    rb_inorder(self.root, out)
+    return out
+}
+
+#test
+do test_rb_find() {
+    mut tree = rb_new()
+    mut keys [i64] = {0,1,2,3,4,5,6,7,8,9,10,11,12}
+    mut vals [i64] = {104,101,108,108,111,44,32,119,111,114,108,100,33}
+    mut i i64 = 0
+    for i < len(keys) { rb_insert(tree, keys[i], vals[i]); i += 1 }
+    mut v1, ok1 = rb_find(tree, 3)
+    assert(ok1 && v1 == 108, "l")
+    mut v2, ok2 = rb_find(tree, 12)
+    assert(ok2 && v2 == 33, "!")
+}
+
+#test
+do test_rb_insert_order() {
+    mut tree = rb_new()
+    mut keys [i64] = {0,1,2,3,4,5,6,7,8,9,10,11,12}
+    mut vals [i64] = {104,101,108,108,111,44,32,119,111,114,108,100,33}
+    mut i i64 = 0
+    for i < len(keys) { rb_insert(tree, keys[i], vals[i]); i += 1 }
+    mut out = rb_values(tree)
+    assert(len(out) == 13, "len")
+}
+
+#test
+do test_rb_delete() {
+    mut tree = rb_new()
+    mut keys [i64] = {0,1,2,3,4,5,6,7,8,9,10,11,12}
+    mut vals [i64] = {104,101,108,108,111,44,32,119,111,114,108,100,33}
+    mut i i64 = 0
+    for i < len(keys) { rb_insert(tree, keys[i], vals[i]); i += 1 }
+    rb_delete(tree, 1)
+    rb_delete(tree, 3)
+    rb_delete(tree, 5)
+    rb_delete(tree, 7)
+    rb_delete(tree, 11)
+    mut out = rb_values(tree)
+    assert(len(out) == 8, "len 8")
+    assert(out[0] == 104 && out[7] == 33, "ends")
+}

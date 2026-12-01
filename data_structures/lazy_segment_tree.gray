@@ -1,0 +1,135 @@
+// Lazy Segment Tree
+// Like a segment tree, but range updates are deferred ("lazy") until needed.
+// This makes range-add updates efficient while still supporting range queries.
+
+import @arrays
+
+const LazySegmentTree struct {
+    size i64
+    tree [i64]
+    lazy [i64]
+    has_lazy [bool]
+    is_min bool
+    is_max bool
+}
+
+do lst_merge(self LazySegmentTree, a i64, b i64) -> i64 {
+    if self.is_min { if a < b { return a } return b }
+    if self.is_max { if a > b { return a } return b }
+    return a + b
+}
+
+do lst_build(&self LazySegmentTree, arr [i64], idx i64, start i64, end i64) {
+    if end - start == 1 {
+        self.tree[idx] = arr[start]
+        return
+    }
+    mut mid i64 = start + (end - start) / 2
+    lst_build(self, arr, 2 * idx, start, mid)
+    lst_build(self, arr, 2 * idx + 1, mid, end)
+    self.tree[idx] = lst_merge(self, self.tree[2 * idx], self.tree[2 * idx + 1])
+}
+
+do lst_from_vec(arr [i64], mode string) -> LazySegmentTree {
+    mut n i64 = len(arr)
+    mut tree [i64] = {}
+    mut lazy [i64] = {}
+    mut has_lazy [bool] = {}
+    mut total i64 = 4 * n
+    if total < 1 { total = 1 }
+
+    mut i i64 = 0
+    for i < total {
+        arrays.append(tree, 0)
+        arrays.append(lazy, 0)
+        arrays.append(has_lazy, false)
+        i += 1
+    }
+
+    mut st = LazySegmentTree{size: n, tree: tree, lazy: lazy, has_lazy: has_lazy, is_min: mode == "min", is_max: mode == "max"}
+    if n > 0 { lst_build(st, arr, 1, 0, n) }
+    return st
+}
+
+do lst_apply(&self LazySegmentTree, idx i64, start i64, end i64, val i64) {
+    if self.is_min || self.is_max {
+        self.tree[idx] += val
+    } otherwise {
+        self.tree[idx] += val * (end - start)
+    }
+
+    if end - start > 1 {
+        if self.has_lazy[idx] { self.lazy[idx] += val }
+        otherwise { self.lazy[idx] = val; self.has_lazy[idx] = true }
+    }
+}
+
+do lst_push(&self LazySegmentTree, idx i64, start i64, end i64) {
+    if !self.has_lazy[idx] { return }
+    mut mid i64 = start + (end - start) / 2
+    mut v i64 = self.lazy[idx]
+    lst_apply(self, 2 * idx, start, mid, v)
+    lst_apply(self, 2 * idx + 1, mid, end, v)
+    self.lazy[idx] = 0
+    self.has_lazy[idx] = false
+}
+
+do lst_update_rec(&self LazySegmentTree, idx i64, start i64, end i64, l i64, r i64, val i64) {
+    if start >= r || end <= l { return }
+    if start >= l && end <= r {
+        lst_apply(self, idx, start, end, val)
+        return
+    }
+
+    lst_push(self, idx, start, end)
+    mut mid i64 = start + (end - start) / 2
+    lst_update_rec(self, 2 * idx, start, mid, l, r, val)
+    lst_update_rec(self, 2 * idx + 1, mid, end, l, r, val)
+    self.tree[idx] = lst_merge(self, self.tree[2 * idx], self.tree[2 * idx + 1])
+}
+
+do lst_update(&self LazySegmentTree, l i64, r i64, val i64) {
+    if self.size == 0 { return }
+    lst_update_rec(self, 1, 0, self.size, l, r, val)
+}
+
+do lst_query_rec(&self LazySegmentTree, idx i64, start i64, end i64, l i64, r i64) -> (i64, bool) {
+    if start >= r || end <= l { return 0, false }
+    if start >= l && end <= r { return self.tree[idx], true }
+
+    lst_push(self, idx, start, end)
+    mut mid i64 = start + (end - start) / 2
+    mut lv, lok = lst_query_rec(self, 2 * idx, start, mid, l, r)
+    mut rv, rok = lst_query_rec(self, 2 * idx + 1, mid, end, l, r)
+    if !lok && !rok { return 0, false }
+    if !lok { return rv, true }
+    if !rok { return lv, true }
+    return lst_merge(self, lv, rv), true
+}
+
+do lst_query(&self LazySegmentTree, l i64, r i64) -> (i64, bool) {
+    if self.size == 0 || l < 0 || r > self.size || l >= r { return 0, false }
+    mut v, ok = lst_query_rec(self, 1, 0, self.size, l, r)
+    return v, ok
+}
+
+#test
+do test_lst_min_segments() {
+    mut vec [i64] = {-30, 2, -4, 7, 3, -5, 6, 11, -20, 9, 14, 15, 5, 2, -8}
+    mut st = lst_from_vec(vec, "min")
+    mut v1, ok1 = lst_query(st, 4, 7)
+    assert(ok1 && v1 == -5, "q1")
+    mut v2, ok2 = lst_query(st, 0, len(vec))
+    assert(ok2 && v2 == -30, "q2")
+}
+
+#test
+do test_lst_update_segments() {
+    mut vec [i64] = {-30, 2, -4, 7, 3, -5, 6, 11, -20, 9, 14, 15, 5, 2, -8}
+    mut st = lst_from_vec(vec, "sum")
+    lst_update(st, 1, 5, 3)
+    mut v1, ok1 = lst_query(st, 4, 7)
+    assert(ok1 && v1 == 7, "q1")
+    mut v2, ok2 = lst_query(st, 0, len(vec))
+    assert(ok2 && v2 == 19, "q2")
+}

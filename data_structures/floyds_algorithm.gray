@@ -1,0 +1,85 @@
+// Floyd's Cycle Detection (Tortoise and Hare)
+// Uses two pointers moving at different speeds through a linked structure.
+// If there's a cycle, the fast pointer eventually catches the slow one.
+
+const FloydNode struct {
+    value i64
+    next ^FloydNode
+}
+
+const FloydList struct {
+    head ^FloydNode
+    tail ^FloydNode
+    length i64
+}
+
+do floyd_new() -> FloydList { return FloydList{head: nil, tail: nil, length: 0} }
+
+do floyd_insert_tail(&self FloydList, value i64) {
+    mut node ^FloydNode = new(FloydNode)
+    node^.value = value
+    node^.next = nil
+    if self.tail == nil {
+        self.head = node
+        self.tail = node
+    } otherwise {
+        self.tail^.next = node
+        self.tail = node
+    }
+    self.length += 1
+}
+
+do floyd_has_cycle(self FloydList) -> bool {
+    mut slow ^FloydNode = self.head
+    mut fast ^FloydNode = self.head
+    for slow != nil && fast != nil {
+        slow = slow^.next
+        fast = fast^.next
+        if fast == nil { return false }
+        fast = fast^.next
+        if slow != nil && fast != nil && slow == fast { return true }
+    }
+    return false
+}
+
+do floyd_detect_cycle(self FloydList) -> (i64, bool) {
+    mut current ^FloydNode = self.head
+    mut checkpoint ^FloydNode = self.head
+    mut steps_until_reset i64 = 1
+    mut times_reset i64 = 0
+
+    for current != nil {
+        steps_until_reset -= 1
+        if steps_until_reset == 0 {
+            checkpoint = current
+            times_reset += 1
+            steps_until_reset = 1 bit_shift_left times_reset
+        }
+        current = current^.next
+        if current != nil && current == checkpoint { return self.length, true }
+    }
+    return 0, false
+}
+
+#test
+do test_floyd_no_cycle() {
+    mut list = floyd_new()
+    floyd_insert_tail(list, 1)
+    floyd_insert_tail(list, 2)
+    floyd_insert_tail(list, 3)
+    assert(!floyd_has_cycle(list), "no cycle")
+    mut _, ok = floyd_detect_cycle(list)
+    assert(!ok, "detect none")
+}
+
+#test
+do test_floyd_with_cycle() {
+    mut list = floyd_new()
+    floyd_insert_tail(list, 1)
+    floyd_insert_tail(list, 2)
+    floyd_insert_tail(list, 3)
+    if list.tail != nil && list.head != nil { list.tail^.next = list.head }
+    assert(floyd_has_cycle(list), "has cycle")
+    mut v, ok = floyd_detect_cycle(list)
+    assert(ok && v == 3, "detect 3")
+}

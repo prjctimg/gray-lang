@@ -1,0 +1,151 @@
+// Skip List
+// A skip list is a sorted linked structure with multiple "express lanes".
+// Higher levels skip over nodes, giving average O(log n) search/insert/delete.
+
+import @arrays
+import @random
+
+const SkipNode struct {
+    key i64
+    value i64
+    has_value bool
+    forward [^SkipNode]
+}
+
+const SkipList struct {
+    header ^SkipNode
+    level i64
+    max_level i64
+}
+
+do sl_node_new(max_level i64, key i64, value i64, has_value bool) -> ^SkipNode {
+    mut n ^SkipNode = new(SkipNode)
+    n^.key = key
+    n^.value = value
+    n^.has_value = has_value
+    n^.forward = {}
+    mut i i64 = 0
+    for i < max_level {
+        mut nn ^SkipNode = nil
+        arrays.append(n^.forward, nn)
+        i += 1
+    }
+    return n
+}
+
+do sl_new(max_level i64) -> SkipList {
+    mut ml i64 = max_level
+    if ml < 1 { ml = 1 }
+    mut h ^SkipNode = sl_node_new(ml, 0, 0, false)
+    return SkipList{header: h, level: 0, max_level: ml}
+}
+
+do sl_random_level(max_level i64) -> i64 {
+    mut lvl i64 = 1
+    for random.rand_i64(0, 2) == 1 && lvl < max_level { lvl += 1 }
+    return lvl
+}
+
+do sl_search(self SkipList, key i64) -> (i64, bool) {
+    mut x ^SkipNode = self.header
+    mut i i64 = self.level - 1
+    for i >= 0 {
+        for x^.forward[i] != nil && x^.forward[i]^.key < key { x = x^.forward[i] }
+        i -= 1
+    }
+    x = x^.forward[0]
+    if x != nil && x^.key == key && x^.has_value { return x^.value, true }
+    return 0, false
+}
+
+do sl_insert(&self SkipList, key i64, value i64) -> bool {
+    mut update [^SkipNode] = {}
+    mut i i64 = 0
+    for i < self.max_level { arrays.append(update, self.header); i += 1 }
+
+    mut x ^SkipNode = self.header
+    i = self.level - 1
+    for i >= 0 {
+        for x^.forward[i] != nil && x^.forward[i]^.key < key { x = x^.forward[i] }
+        update[i] = x
+        i -= 1
+    }
+
+    x = x^.forward[0]
+    if x != nil && x^.key == key { x^.value = value; return true }
+
+    mut lvl i64 = sl_random_level(self.max_level)
+    if lvl > self.level {
+        mut j i64 = self.level
+        for j < lvl { update[j] = self.header; j += 1 }
+        self.level = lvl
+    }
+
+    mut n ^SkipNode = sl_node_new(lvl, key, value, true)
+    i = 0
+    for i < lvl {
+        n^.forward[i] = update[i]^.forward[i]
+        update[i]^.forward[i] = n
+        i += 1
+    }
+    return true
+}
+
+do sl_delete(&self SkipList, key i64) -> bool {
+    mut update [^SkipNode] = {}
+    mut i i64 = 0
+    for i < self.max_level { arrays.append(update, self.header); i += 1 }
+
+    mut x ^SkipNode = self.header
+    i = self.level - 1
+    for i >= 0 {
+        for x^.forward[i] != nil && x^.forward[i]^.key < key { x = x^.forward[i] }
+        update[i] = x
+        i -= 1
+    }
+
+    x = x^.forward[0]
+    if x == nil || x^.key != key { return false }
+
+    i = 0
+    for i < self.level {
+        if update[i]^.forward[i] != x { break }
+        update[i]^.forward[i] = x^.forward[i]
+        i += 1
+    }
+
+    for self.level > 0 && self.header^.forward[self.level - 1] == nil { self.level -= 1 }
+    return true
+}
+
+#test
+do test_skip_list_insert_delete() {
+    mut sl = sl_new(8)
+    mut _ = sl_insert(sl, 1, 10)
+    mut _ = sl_insert(sl, 2, 12)
+    mut v1, ok1 = sl_search(sl, 2)
+    assert(ok1 && v1 == 12, "found 2")
+    assert(sl_delete(sl, 2), "del 2")
+    mut _v2, ok2 = sl_search(sl, 2)
+    assert(!ok2, "missing 2")
+}
+
+#test
+do test_skip_list_update() {
+    mut sl = sl_new(8)
+    mut _ = sl_insert(sl, 1, 10)
+    mut _ = sl_insert(sl, 1, 100)
+    mut v2, ok2 = sl_search(sl, 1)
+    assert(ok2 && v2 == 100, "100")
+}
+
+#test
+do test_skip_list_missing() {
+    mut sl = sl_new(8)
+    mut _v1, ok1 = sl_search(sl, 5)
+    assert(!ok1, "missing")
+    mut _ = sl_insert(sl, 5, 10)
+    mut _v2b, ok2b = sl_search(sl, 1)
+    assert(!ok2b, "missing 1")
+    assert(!sl_delete(sl, 9), "del missing")
+}

@@ -1,0 +1,170 @@
+// Treap (tree + heap)
+// A treap is a BST by key and a heap by random priority.
+// Random priorities keep it balanced on average without complex rotations rules.
+
+import @arrays
+import @random
+
+const TreapNode struct {
+    value i64
+    priority i64
+    left ^TreapNode
+    right ^TreapNode
+}
+
+const Treap struct {
+    root ^TreapNode
+    length i64
+}
+
+do treap_new() -> Treap { return Treap{root: nil, length: 0} }
+
+do treap_rotate_right(y ^TreapNode) -> ^TreapNode {
+    mut x ^TreapNode = y^.left
+    mut t2 ^TreapNode = x^.right
+    x^.right = y
+    y^.left = t2
+    return x
+}
+
+do treap_rotate_left(x ^TreapNode) -> ^TreapNode {
+    mut y ^TreapNode = x^.right
+    mut t2 ^TreapNode = y^.left
+    y^.left = x
+    x^.right = t2
+    return y
+}
+
+do treap_insert_node(node ^TreapNode, value i64, &inserted bool) -> ^TreapNode {
+    if node == nil {
+        mut n ^TreapNode = new(TreapNode)
+        n^.value = value
+        n^.priority = random.rand_i64(1, 1000000000)
+        n^.left = nil
+        n^.right = nil
+        inserted = true
+        return n
+    }
+
+    if value < node^.value {
+        node^.left = treap_insert_node(node^.left, value, inserted)
+        if inserted && node^.left != nil && node^.left^.priority > node^.priority {
+            return treap_rotate_right(node)
+        }
+    } or value > node^.value {
+        node^.right = treap_insert_node(node^.right, value, inserted)
+        if inserted && node^.right != nil && node^.right^.priority > node^.priority {
+            return treap_rotate_left(node)
+        }
+    } otherwise {
+        inserted = false
+    }
+    return node
+}
+
+do treap_insert(&self Treap, value i64) -> bool {
+    mut inserted bool = false
+    self.root = treap_insert_node(self.root, value, inserted)
+    if inserted { self.length += 1 }
+    return inserted
+}
+
+do treap_contains_node(node ^TreapNode, value i64) -> bool {
+    if node == nil { return false }
+    if value == node^.value { return true }
+    if value < node^.value { return treap_contains_node(node^.left, value) }
+    return treap_contains_node(node^.right, value)
+}
+
+do treap_contains(self Treap, value i64) -> bool { return treap_contains_node(self.root, value) }
+
+do treap_remove_node(node ^TreapNode, value i64, &removed bool) -> ^TreapNode {
+    if node == nil { removed = false; return nil }
+
+    if value < node^.value {
+        node^.left = treap_remove_node(node^.left, value, removed)
+    } or value > node^.value {
+        node^.right = treap_remove_node(node^.right, value, removed)
+    } otherwise {
+        removed = true
+        if node^.left == nil { return node^.right }
+        if node^.right == nil { return node^.left }
+        if node^.left^.priority > node^.right^.priority {
+            node = treap_rotate_right(node)
+            node^.right = treap_remove_node(node^.right, value, removed)
+            removed = true
+        } otherwise {
+            node = treap_rotate_left(node)
+            node^.left = treap_remove_node(node^.left, value, removed)
+            removed = true
+        }
+    }
+    return node
+}
+
+do treap_remove(&self Treap, value i64) -> bool {
+    mut removed bool = false
+    self.root = treap_remove_node(self.root, value, removed)
+    if removed { self.length -= 1 }
+    return removed
+}
+
+do treap_len(self Treap) -> i64 { return self.length }
+do treap_is_empty(self Treap) -> bool { return self.length == 0 }
+
+do treap_inorder(node ^TreapNode, &out [i64]) {
+    if node == nil { return }
+    treap_inorder(node^.left, out)
+    arrays.append(out, node^.value)
+    treap_inorder(node^.right, out)
+}
+
+do treap_sorted(self Treap) -> [i64] {
+    mut out [i64] = {}
+    treap_inorder(self.root, out)
+    return out
+}
+
+#test
+do test_treap_len() {
+    mut t = treap_new()
+    mut _ = treap_insert(t, 1)
+    mut _ = treap_insert(t, 2)
+    mut _ = treap_insert(t, 3)
+    assert(treap_len(t) == 3, "len")
+}
+
+#test
+do test_treap_contains() {
+    mut t = treap_new()
+    mut _ = treap_insert(t, 1)
+    mut _ = treap_insert(t, 2)
+    mut _ = treap_insert(t, 3)
+    assert(treap_contains(t, 1), "has 1")
+    assert(!treap_contains(t, 4), "no 4")
+}
+
+#test
+do test_treap_insert() {
+    mut t = treap_new()
+    assert(treap_insert(t, 1), "ins1")
+    assert(!treap_insert(t, 1), "ins1 again")
+}
+
+#test
+do test_treap_remove() {
+    mut t = treap_new()
+    for i in range(1, 8) { mut _ = treap_insert(t, i) }
+    assert(treap_remove(t, 4), "rem 4")
+    assert(!treap_remove(t, 4), "rem 4 again")
+}
+
+#test
+do test_treap_sorted() {
+    mut t = treap_new()
+    mut i i64 = 7
+    for i >= 1 { mut _ = treap_insert(t, i); i -= 1 }
+    mut s = treap_sorted(t)
+    mut j i64 = 0
+    for j < len(s) { assert(s[j] == j + 1, "sorted"); j += 1 }
+}

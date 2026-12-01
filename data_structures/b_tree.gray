@@ -1,0 +1,156 @@
+// B-Tree
+// A B-tree is a balanced search tree where nodes can hold many keys.
+// It's designed to keep height small (good for disk/page access patterns).
+// This version supports insert and search for i64 keys.
+
+import @arrays
+
+const BTreeNode struct {
+    keys [i64]
+    children [^BTreeNode]
+    leaf bool
+}
+
+const BTree struct {
+    root ^BTreeNode
+    degree i64
+}
+
+do btree_node_new(degree i64, leaf bool) -> ^BTreeNode {
+    mut n ^BTreeNode = new(BTreeNode)
+    n^.keys = {}
+    n^.children = {}
+    n^.leaf = leaf
+    return n
+}
+
+do btree_new(branch_factor i64) -> BTree {
+    mut deg i64 = 2 * branch_factor
+    if deg < 4 { deg = 4 }
+    return BTree{root: btree_node_new(deg, true), degree: deg}
+}
+
+do btree_search_node(node ^BTreeNode, key i64) -> bool {
+    mut i i64 = 0
+    mut n i64 = len(node^.keys)
+    for i < n && key > node^.keys[i] { i += 1 }
+    if i < n && key == node^.keys[i] { return true }
+    if node^.leaf { return false }
+    return btree_search_node(node^.children[i], key)
+}
+
+do btree_search(self BTree, key i64) -> bool { return btree_search_node(self.root, key) }
+
+do btree_split_child(&self BTree, parent ^BTreeNode, idx i64) {
+    mut degree i64 = self.degree
+    mut mid i64 = (degree - 1) / 2
+    mut y ^BTreeNode = parent^.children[idx]
+    mut z ^BTreeNode = btree_node_new(degree, y^.leaf)
+
+    mut j i64 = mid + 1
+    for j < len(y^.keys) { arrays.append(z^.keys, y^.keys[j]); j += 1 }
+    if !y^.leaf {
+        j = mid + 1
+        for j < len(y^.children) { arrays.append(z^.children, y^.children[j]); j += 1 }
+    }
+
+    mut mid_key i64 = y^.keys[mid]
+
+    mut ykeys [i64] = {}
+    j = 0
+    for j < mid { arrays.append(ykeys, y^.keys[j]); j += 1 }
+    y^.keys = ykeys
+
+    if !y^.leaf {
+        mut ych [^BTreeNode] = {}
+        j = 0
+        for j <= mid { arrays.append(ych, y^.children[j]); j += 1 }
+        y^.children = ych
+    }
+
+    mut pkeys [i64] = {}
+    mut pch [^BTreeNode] = {}
+    j = 0
+    for j < idx { arrays.append(pkeys, parent^.keys[j]); j += 1 }
+    arrays.append(pkeys, mid_key)
+    j = idx
+    for j < len(parent^.keys) { arrays.append(pkeys, parent^.keys[j]); j += 1 }
+
+    j = 0
+    for j <= idx { arrays.append(pch, parent^.children[j]); j += 1 }
+    arrays.append(pch, z)
+    j = idx + 1
+    for j < len(parent^.children) { arrays.append(pch, parent^.children[j]); j += 1 }
+
+    parent^.keys = pkeys
+    parent^.children = pch
+}
+
+do btree_insert_non_full(&self BTree, node ^BTreeNode, key i64) {
+    mut i i64 = len(node^.keys) - 1
+    if node^.leaf {
+        mut new_keys [i64] = {}
+        mut inserted bool = false
+        mut j i64 = 0
+        for j < len(node^.keys) {
+            if !inserted && key < node^.keys[j] { arrays.append(new_keys, key); inserted = true }
+            arrays.append(new_keys, node^.keys[j])
+            j += 1
+        }
+        if !inserted { arrays.append(new_keys, key) }
+        node^.keys = new_keys
+        return
+    }
+
+    for i >= 0 && key < node^.keys[i] { i -= 1 }
+    i += 1
+    if len(node^.children[i]^.keys) == self.degree - 1 {
+        btree_split_child(self, node, i)
+        if key > node^.keys[i] { i += 1 }
+    }
+    btree_insert_non_full(self, node^.children[i], key)
+}
+
+do btree_insert(&self BTree, key i64) {
+    mut root ^BTreeNode = self.root
+    if len(root^.keys) == self.degree - 1 {
+        mut s ^BTreeNode = btree_node_new(self.degree, false)
+        arrays.append(s^.children, root)
+        self.root = s
+        btree_split_child(self, s, 0)
+        btree_insert_non_full(self, s, key)
+    } otherwise {
+        btree_insert_non_full(self, root, key)
+    }
+}
+
+#test
+do test_btree_search() {
+    mut tree = btree_new(2)
+    btree_insert(tree, 10)
+    btree_insert(tree, 20)
+    btree_insert(tree, 30)
+    btree_insert(tree, 5)
+    btree_insert(tree, 6)
+    btree_insert(tree, 7)
+    btree_insert(tree, 11)
+    btree_insert(tree, 12)
+    btree_insert(tree, 15)
+    assert(!btree_search(tree, 4), "no 4")
+    assert(btree_search(tree, 5), "5")
+    assert(btree_search(tree, 10), "10")
+    assert(btree_search(tree, 15), "15")
+}
+
+#test
+do test_btree_branch_factors() {
+    mut bf i64 = 2
+    for bf <= 5 {
+        mut tree = btree_new(bf)
+        mut vals [i64] = {10, 20, 30, 5, 6, 7, 11, 12, 15}
+        for_each v in vals { btree_insert(tree, v) }
+        assert(btree_search(tree, 10), "found 10")
+        assert(!btree_search(tree, 4), "no 4")
+        bf += 1
+    }
+}

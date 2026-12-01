@@ -1,0 +1,118 @@
+// Trie (prefix tree)
+// A trie stores strings by characters/prefixes. Each edge represents one char,
+// so lookups and inserts walk the key length, not the number of stored words.
+
+import @strings
+
+const TrieNode struct {
+    children [string:^TrieNode]
+    has_value bool
+    value i64
+}
+
+const Trie struct {
+    root ^TrieNode
+}
+
+do trie_node_new() -> ^TrieNode {
+    mut n ^TrieNode = new(TrieNode)
+    n^.children = {:}
+    n^.has_value = false
+    n^.value = 0
+    return n
+}
+
+do trie_new() -> Trie { return Trie{root: trie_node_new()} }
+
+do trie_insert(&self Trie, key string, value i64) {
+    mut node ^TrieNode = self.root
+    mut i i64 = 0
+    mut n i64 = len(key)
+
+    for i < n {
+        mut ch string = strings.slice(key, i, i + 1)
+        if ch not_in node^.children {
+            node^.children[ch] = trie_node_new()
+        }
+        node = node^.children[ch]
+        i += 1
+    }
+
+    node^.has_value = true
+    node^.value = value
+}
+
+do trie_get(self Trie, key string) -> (i64, bool) {
+    mut node ^TrieNode = self.root
+    mut i i64 = 0
+    mut n i64 = len(key)
+
+    for i < n {
+        mut ch string = strings.slice(key, i, i + 1)
+        if ch not_in node^.children { return 0, false }
+        node = node^.children[ch]
+        i += 1
+    }
+
+    if node^.has_value { return node^.value, true }
+    return 0, false
+}
+
+#test
+do test_trie_strings() {
+    mut t = trie_new()
+    trie_insert(t, "foo", 1)
+    mut v1, ok1 = trie_get(t, "foo")
+    assert(ok1 && v1 == 1, "foo")
+    trie_insert(t, "foobar", 2)
+    mut v2, ok2 = trie_get(t, "foobar")
+    assert(ok2 && v2 == 2, "foobar")
+    mut v3, ok3 = trie_get(t, "foo")
+    assert(ok3 && v3 == 1, "foo still")
+    trie_insert(t, "bar", 3)
+    mut v4, ok4 = trie_get(t, "bar")
+    assert(ok4 && v4 == 3, "bar")
+    mut _, ok5 = trie_get(t, "baz")
+    assert(!ok5, "baz missing")
+}
+
+#test
+do test_trie_empty() {
+    mut t = trie_new()
+    mut _, ok1 = trie_get(t, "foo")
+    assert(!ok1, "missing")
+    mut _, ok2 = trie_get(t, "")
+    assert(!ok2, "empty missing")
+}
+
+#test
+do test_trie_empty_key() {
+    mut t = trie_new()
+    trie_insert(t, "", 42)
+    mut v1, ok1 = trie_get(t, "")
+    assert(ok1 && v1 == 42, "empty key")
+}
+
+#test
+do test_trie_overlapping() {
+    mut t = trie_new()
+    trie_insert(t, "car", 1)
+    trie_insert(t, "cart", 2)
+    trie_insert(t, "carter", 3)
+    mut v1, ok1 = trie_get(t, "car")
+    assert(ok1 && v1 == 1, "car")
+    mut v2, ok2 = trie_get(t, "cart")
+    assert(ok2 && v2 == 2, "cart")
+    mut v3, ok3 = trie_get(t, "carter")
+    assert(ok3 && v3 == 3, "carter")
+}
+
+#test
+do test_trie_partial() {
+    mut t = trie_new()
+    trie_insert(t, "apple", 10)
+    mut _, ok1 = trie_get(t, "app")
+    assert(!ok1, "app")
+    mut v3, ok3 = trie_get(t, "apple")
+    assert(ok3 && v3 == 10, "apple")
+}

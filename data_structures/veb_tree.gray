@@ -1,0 +1,179 @@
+// van Emde Boas (vEB) Tree
+// vEB trees store integers in a fixed universe [0, U) and support operations
+// like insert, search, successor, and predecessor in O(log log U) time.
+
+import @arrays
+
+const VebTree struct {
+    size i64
+    child_size i64
+    min i64
+    max i64
+    has_min bool
+    has_max bool
+    summary ^VebTree
+    cluster [^VebTree]
+}
+
+do veb_new(size i64) -> ^VebTree {
+    mut t ^VebTree = new(VebTree)
+    mut rs i64 = 1
+    for rs < size { rs = rs * 2 }
+
+    mut cs i64 = 1
+    for cs * cs < rs { cs += 1 }
+
+    t^.size = rs
+    t^.child_size = cs
+    t^.min = 0
+    t^.max = 0
+    t^.has_min = false
+    t^.has_max = false
+    t^.summary = nil
+    t^.cluster = {}
+
+    if rs > 2 {
+        mut i i64 = 0
+        for i < cs {
+            arrays.append(t^.cluster, veb_new(cs))
+            i += 1
+        }
+        t^.summary = veb_new(cs)
+    }
+    return t
+}
+
+do veb_empty(self ^VebTree) -> bool { return !self^.has_min }
+do veb_high(self ^VebTree, value i64) -> i64 { return value / self^.child_size }
+do veb_low(self ^VebTree, value i64) -> i64 { return value % self^.child_size }
+do veb_index(self ^VebTree, cluster i64, offset i64) -> i64 { return cluster * self^.child_size + offset }
+
+do veb_min(self ^VebTree) -> (i64, bool) { if self^.has_min { return self^.min, true } return 0, false }
+do veb_max(self ^VebTree) -> (i64, bool) { if self^.has_max { return self^.max, true } return 0, false }
+
+do veb_search(self ^VebTree, value i64) -> bool {
+    if !self^.has_min { return false }
+    if value == self^.min || value == self^.max { return true }
+    if self^.size <= 2 { return false }
+    mut h i64 = veb_high(self, value)
+    mut l i64 = veb_low(self, value)
+    if h < 0 || h >= len(self^.cluster) { return false }
+    return veb_search(self^.cluster[h], l)
+}
+
+do veb_insert_empty(self ^VebTree, value i64) {
+    self^.min = value
+    self^.max = value
+    self^.has_min = true
+    self^.has_max = true
+}
+
+do veb_insert(&self ^VebTree, value i64) {
+    if !self^.has_min { veb_insert_empty(self, value); return }
+
+    mut v i64 = value
+    if v < self^.min {
+        mut tmp i64 = self^.min
+        self^.min = v
+        v = tmp
+    }
+
+    if self^.size > 2 {
+        mut h i64 = veb_high(self, v)
+        mut l i64 = veb_low(self, v)
+        if h >= 0 && h < len(self^.cluster) {
+            if veb_empty(self^.cluster[h]) {
+                if self^.summary != nil { veb_insert(self^.summary, h) }
+                veb_insert_empty(self^.cluster[h], l)
+            } otherwise {
+                veb_insert(self^.cluster[h], l)
+            }
+        }
+    }
+
+    if v > self^.max { self^.max = v; self^.has_max = true }
+}
+
+do veb_succ(self ^VebTree, pred i64) -> (i64, bool) {
+    if !self^.has_min { return 0, false }
+    if self^.size == 2 {
+        if pred == 0 && self^.has_max && self^.max == 1 { return 1, true }
+        return 0, false
+    }
+    if pred < self^.min { return self^.min, true }
+
+    mut h i64 = veb_high(self, pred)
+    mut l i64 = veb_low(self, pred)
+    if h >= 0 && h < len(self^.cluster) {
+        mut cmax, cok = veb_max(self^.cluster[h])
+        if cok && l < cmax {
+            mut s, sok = veb_succ(self^.cluster[h], l)
+            if sok { return veb_index(self, h, s), true }
+        }
+    }
+
+    if self^.summary == nil { return 0, false }
+    mut sc, scok = veb_succ(self^.summary, h)
+    if !scok { return 0, false }
+    mut cmin, cmok = veb_min(self^.cluster[sc])
+    if cmok { return veb_index(self, sc, cmin), true }
+    return 0, false
+}
+
+do veb_pred(self ^VebTree, succ i64) -> (i64, bool) {
+    if !self^.has_min { return 0, false }
+    if self^.size == 2 {
+        if succ == 1 && self^.has_min && self^.min == 0 { return 0, true }
+        return 0, false
+    }
+    if succ > self^.max { return self^.max, true }
+
+    mut h i64 = veb_high(self, succ)
+    mut l i64 = veb_low(self, succ)
+    if h >= 0 && h < len(self^.cluster) {
+        mut cmin, cmok = veb_min(self^.cluster[h])
+        if cmok && l > cmin {
+            mut p, pok = veb_pred(self^.cluster[h], l)
+            if pok { return veb_index(self, h, p), true }
+        }
+    }
+
+    if self^.summary == nil {
+        if succ > self^.min { return self^.min, true }
+        return 0, false
+    }
+
+    mut pc, pcok = veb_pred(self^.summary, h)
+    if pcok {
+        mut cmax, cxok = veb_max(self^.cluster[pc])
+        if cxok { return veb_index(self, pc, cmax), true }
+    }
+    if succ > self^.min { return self^.min, true }
+    return 0, false
+}
+
+#test
+do test_veb_basic() {
+    mut t = veb_new(16)
+    veb_insert(t, 5)
+    assert(veb_search(t, 5), "has 5")
+    assert(!veb_search(t, 4), "no 4")
+    mut mn, mok = veb_min(t)
+    assert(mok && mn == 5, "min")
+}
+
+#test
+do test_veb_insert_succ_pred() {
+    mut t = veb_new(16)
+    veb_insert(t, 2)
+    veb_insert(t, 3)
+    veb_insert(t, 4)
+    veb_insert(t, 5)
+    veb_insert(t, 7)
+    veb_insert(t, 14)
+    veb_insert(t, 15)
+    mut s1, ok1 = veb_succ(t, 5)
+    assert(ok1 && s1 == 7, "succ 5")
+    mut p1, pok1 = veb_pred(t, 7)
+    assert(pok1 && p1 == 5, "pred 7")
+}

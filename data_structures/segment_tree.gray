@@ -1,0 +1,163 @@
+// Segment Tree (iterative)
+// A segment tree answers range queries (min/max/sum here) in O(log n) and also
+// supports point updates. The leaves hold array values, internal nodes merge them.
+
+import @arrays
+
+const SegmentTree struct {
+    size i64
+    nodes [i64]
+    is_min bool
+    is_max bool
+}
+
+do st_merge(self SegmentTree, a i64, b i64) -> i64 {
+    if self.is_min {
+        if a < b { return a }
+        return b
+    }
+    if self.is_max {
+        if a > b { return a }
+        return b
+    }
+    return a + b
+}
+
+do st_from_vec(arr [i64], mode string) -> SegmentTree {
+    mut n i64 = len(arr)
+    mut nodes [i64] = {}
+    mut total i64 = 2 * n
+    if total < 1 { total = 1 }
+
+    mut i i64 = 0
+    for i < total {
+        arrays.append(nodes, 0)
+        i += 1
+    }
+
+    mut st = SegmentTree{size: n, nodes: nodes, is_min: mode == "min", is_max: mode == "max"}
+
+    i = 0
+    for i < n {
+        st.nodes[n + i] = arr[i]
+        i += 1
+    }
+
+    mut idx i64 = n - 1
+    for idx > 0 {
+        st.nodes[idx] = st_merge(st, st.nodes[2 * idx], st.nodes[2 * idx + 1])
+        idx -= 1
+    }
+    return st
+}
+
+do st_query(self SegmentTree, start i64, end i64) -> (i64, bool) {
+    if start < 0 || start >= self.size || end > self.size || start > end {
+        return 0, false
+    }
+    if start == end { return 0, true }
+
+    mut left i64 = start + self.size
+    mut right i64 = end + self.size
+    mut has bool = false
+    mut result i64 = 0
+
+    for left < right {
+        if left % 2 == 1 {
+            if !has { result = self.nodes[left]; has = true }
+            otherwise { result = st_merge(self, result, self.nodes[left]) }
+            left += 1
+        }
+        if right % 2 == 1 {
+            right -= 1
+            if !has { result = self.nodes[right]; has = true }
+            otherwise { result = st_merge(self, result, self.nodes[right]) }
+        }
+        left = left / 2
+        right = right / 2
+    }
+
+    if !has { return 0, true }
+    return result, true
+}
+
+do st_update(&self SegmentTree, idx i64, val i64) -> bool {
+    if idx < 0 || idx >= self.size { return false }
+
+    mut index i64 = idx + self.size
+    if self.nodes[index] == val { return true }
+    self.nodes[index] = val
+
+    for index > 1 {
+        index = index / 2
+        self.nodes[index] = st_merge(self, self.nodes[2 * index], self.nodes[2 * index + 1])
+    }
+    return true
+}
+
+#test
+do test_min_segments() {
+    mut vec [i64] = {-30, 2, -4, 7, 3, -5, 6, 11, -20, 9, 14, 15, 5, 2, -8}
+    mut st = st_from_vec(vec, "min")
+    mut v1, ok1 = st_query(st, 4, 7)
+    assert(ok1 && v1 == -5, "q1")
+    mut v2, ok2 = st_query(st, 0, len(vec))
+    assert(ok2 && v2 == -30, "q2")
+    mut v3, ok3 = st_query(st, 0, 2)
+    assert(ok3 && v3 == -30, "q3")
+    mut v4, ok4 = st_query(st, 1, 3)
+    assert(ok4 && v4 == -4, "q4")
+    mut v5, ok5 = st_query(st, 1, 7)
+    assert(ok5 && v5 == -5, "q5")
+    assert(st_update(st, 5, 10), "upd1")
+    assert(st_update(st, 14, -8), "upd2")
+    mut v6, ok6 = st_query(st, 4, 7)
+    assert(ok6 && v6 == 3, "q6")
+    assert(!st_update(st, 15, 100), "oob upd")
+    mut v7, ok7 = st_query(st, 5, 5)
+    assert(ok7 && v7 == 0, "empty")
+    mut _, ok8 = st_query(st, 10, 16)
+    assert(!ok8, "invalid1")
+    mut _, ok9 = st_query(st, 15, 20)
+    assert(!ok9, "invalid2")
+}
+
+#test
+do test_max_segments() {
+    mut vec [i64] = {1, 2, -4, 7, 3, -5, 6, 11, -20, 9, 14, 15, 5, 2, -8}
+    mut st = st_from_vec(vec, "max")
+    mut v1, ok1 = st_query(st, 0, len(vec))
+    assert(ok1 && v1 == 15, "q1")
+    mut v2, ok2 = st_query(st, 3, 5)
+    assert(ok2 && v2 == 7, "q2")
+    mut v3, ok3 = st_query(st, 4, 8)
+    assert(ok3 && v3 == 11, "q3")
+    mut v4, ok4 = st_query(st, 8, 10)
+    assert(ok4 && v4 == 9, "q4")
+    mut v5, ok5 = st_query(st, 9, 12)
+    assert(ok5 && v5 == 15, "q5")
+    assert(st_update(st, 4, 10), "upd1")
+    assert(st_update(st, 14, -8), "upd2")
+    mut v6, ok6 = st_query(st, 3, 5)
+    assert(ok6 && v6 == 10, "q6")
+}
+
+#test
+do test_sum_segments() {
+    mut vec [i64] = {1, 2, -4, 7, 3, -5, 6, 11, -20, 9, 14, 15, 5, 2, -8}
+    mut st = st_from_vec(vec, "sum")
+    mut v1, ok1 = st_query(st, 0, len(vec))
+    assert(ok1 && v1 == 38, "q1")
+    mut v2, ok2 = st_query(st, 1, 4)
+    assert(ok2 && v2 == 5, "q2")
+    mut v3, ok3 = st_query(st, 4, 7)
+    assert(ok3 && v3 == 4, "q3")
+    mut v4, ok4 = st_query(st, 6, 9)
+    assert(ok4 && v4 == -3, "q4")
+    mut v5, ok5 = st_query(st, 9, len(vec))
+    assert(ok5 && v5 == 37, "q5")
+    assert(st_update(st, 5, 10), "upd1")
+    assert(st_update(st, 14, -8), "upd2")
+    mut v6, ok6 = st_query(st, 4, 7)
+    assert(ok6 && v6 == 19, "q6")
+}

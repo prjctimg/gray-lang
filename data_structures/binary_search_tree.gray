@@ -1,0 +1,153 @@
+// Binary Search Tree (BST)
+// A BST keeps keys ordered: left subtree < node < right subtree.
+// That makes search, insert, min/max, floor, and ceil walk down the tree.
+
+const BSTNode struct {
+    value i64
+    left ^BSTNode
+    right ^BSTNode
+}
+
+const BinarySearchTree struct {
+    root ^BSTNode
+}
+
+do bst_new() -> BinarySearchTree { return BinarySearchTree{root: nil} }
+
+do bst_insert_node(node ^BSTNode, value i64) -> ^BSTNode {
+    if node == nil {
+        mut n ^BSTNode = new(BSTNode)
+        n^.value = value
+        n^.left = nil
+        n^.right = nil
+        return n
+    }
+
+    if value < node^.value {
+        node^.left = bst_insert_node(node^.left, value)
+    } or value > node^.value {
+        node^.right = bst_insert_node(node^.right, value)
+    }
+    return node
+}
+
+do bst_insert(&self BinarySearchTree, value i64) {
+    self.root = bst_insert_node(self.root, value)
+}
+
+do bst_search_node(node ^BSTNode, value i64) -> bool {
+    if node == nil { return false }
+    if value == node^.value { return true }
+    if value < node^.value { return bst_search_node(node^.left, value) }
+    return bst_search_node(node^.right, value)
+}
+
+do bst_search(self BinarySearchTree, value i64) -> bool {
+    return bst_search_node(self.root, value)
+}
+
+do bst_min_node(node ^BSTNode) -> (i64, bool) {
+    if node == nil { return 0, false }
+    mut cur ^BSTNode = node
+    for cur^.left != nil { cur = cur^.left }
+    return cur^.value, true
+}
+
+do bst_max_node(node ^BSTNode) -> (i64, bool) {
+    if node == nil { return 0, false }
+    mut cur ^BSTNode = node
+    for cur^.right != nil { cur = cur^.right }
+    return cur^.value, true
+}
+
+do bst_minimum(self BinarySearchTree) -> (i64, bool) {
+    mut v, ok = bst_min_node(self.root)
+    return v, ok
+}
+
+do bst_maximum(self BinarySearchTree) -> (i64, bool) {
+    mut v, ok = bst_max_node(self.root)
+    return v, ok
+}
+
+do bst_floor_node(node ^BSTNode, value i64) -> (i64, bool) {
+    if node == nil { return 0, false }
+    if value == node^.value { return node^.value, true }
+    if value < node^.value {
+        mut v, ok = bst_floor_node(node^.left, value)
+        return v, ok
+    }
+    mut r, ok = bst_floor_node(node^.right, value)
+    if ok { return r, true }
+    return node^.value, true
+}
+
+do bst_floor(self BinarySearchTree, value i64) -> (i64, bool) {
+    mut v, ok = bst_floor_node(self.root, value)
+    return v, ok
+}
+
+do bst_ceil_node(node ^BSTNode, value i64) -> (i64, bool) {
+    if node == nil { return 0, false }
+    if value == node^.value { return node^.value, true }
+    if value > node^.value {
+        mut v, ok = bst_ceil_node(node^.right, value)
+        return v, ok
+    }
+    mut l, ok = bst_ceil_node(node^.left, value)
+    if ok { return l, true }
+    return node^.value, true
+}
+
+do bst_ceil(self BinarySearchTree, value i64) -> (i64, bool) {
+    mut v, ok = bst_ceil_node(self.root, value)
+    return v, ok
+}
+
+#test
+do test_bst_search() {
+    mut t = bst_new()
+    bst_insert(t, 10)
+    bst_insert(t, 20)
+    bst_insert(t, 5)
+    bst_insert(t, 15)
+    bst_insert(t, 25)
+    assert(bst_search(t, 10), "10")
+    assert(bst_search(t, 20), "20")
+    assert(bst_search(t, 5), "5")
+    assert(bst_search(t, 15), "15")
+    assert(bst_search(t, 25), "25")
+    assert(!bst_search(t, 1), "1")
+    assert(!bst_search(t, 100), "100")
+}
+
+#test
+do test_bst_min_max_floor_ceil() {
+    mut t = bst_new()
+    bst_insert(t, 20)
+    bst_insert(t, 10)
+    bst_insert(t, 30)
+    bst_insert(t, 5)
+    bst_insert(t, 15)
+    bst_insert(t, 25)
+    bst_insert(t, 35)
+
+    mut mn, okmn = bst_minimum(t)
+    assert(okmn && mn == 5, "min")
+    mut mx, okmx = bst_maximum(t)
+    assert(okmx && mx == 35, "max")
+
+    mut f1, okf1 = bst_floor(t, 15)
+    assert(okf1 && f1 == 15, "floor 15")
+    mut f2, okf2 = bst_floor(t, 16)
+    assert(okf2 && f2 == 15, "floor 16")
+    mut _f3, okf3 = bst_floor(t, 4)
+    assert(!okf3, "floor 4")
+
+    mut c1, okc1 = bst_ceil(t, 15)
+    assert(okc1 && c1 == 15, "ceil 15")
+    mut c2, okc2 = bst_ceil(t, 16)
+    assert(okc2 && c2 == 20, "ceil 16")
+    mut _c3, okc3 = bst_ceil(t, 36)
+    assert(!okc3, "ceil 36")
+}

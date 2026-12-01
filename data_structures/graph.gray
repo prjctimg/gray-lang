@@ -1,0 +1,83 @@
+// Graph (adjacency list)
+// Nodes are strings; edges store (neighbor, weight).
+// Directed graphs add one edge, undirected graphs add it both ways.
+
+import @arrays
+
+const Edge struct {
+    to string
+    weight i64
+}
+
+const Graph struct {
+    directed bool
+    adj [string:[Edge]]
+}
+
+do graph_new_directed() -> Graph { return Graph{directed: true, adj: {:}} }
+do graph_new_undirected() -> Graph { return Graph{directed: false, adj: {:}} }
+
+do graph_add_node(&self Graph, node string) -> bool {
+    if node in self.adj { return false }
+    mut edges [Edge] = {}
+    self.adj[node] = edges
+    return true
+}
+
+do graph_contains(self Graph, node string) -> bool { return node in self.adj }
+
+do graph_add_edge(&self Graph, from string, to string, weight i64) {
+    mut _ = graph_add_node(self, from)
+    mut _ = graph_add_node(self, to)
+
+    mut from_edges [Edge] = self.adj[from]
+    arrays.append(from_edges, Edge{to: to, weight: weight})
+    self.adj[from] = from_edges
+
+    if !self.directed {
+        mut to_edges [Edge] = self.adj[to]
+        arrays.append(to_edges, Edge{to: from, weight: weight})
+        self.adj[to] = to_edges
+    }
+}
+
+do graph_neighbours(self Graph, node string) -> ([Edge], bool) {
+    if node not_in self.adj {
+        mut empty [Edge] = {}
+        return empty, false
+    }
+    return self.adj[node], true
+}
+
+#test
+do test_undirected_add_edge() {
+    mut g = graph_new_undirected()
+    graph_add_edge(g, "a", "b", 5)
+    graph_add_edge(g, "b", "c", 10)
+    graph_add_edge(g, "c", "a", 7)
+
+    mut na, oka = graph_neighbours(g, "a")
+    assert(oka && len(na) == 2, "a has 2")
+    mut nb, okb = graph_neighbours(g, "b")
+    assert(okb && len(nb) == 2, "b has 2")
+    mut nc, okc = graph_neighbours(g, "c")
+    assert(okc && len(nc) == 2, "c has 2")
+}
+
+#test
+do test_directed_graph() {
+    mut g = graph_new_directed()
+    mut _ = graph_add_node(g, "a")
+    mut _ = graph_add_node(g, "b")
+    mut _ = graph_add_node(g, "c")
+    assert(graph_contains(g, "a"), "a")
+    assert(!graph_contains(g, "d"), "no d")
+
+    graph_add_edge(g, "a", "b", 5)
+    graph_add_edge(g, "c", "a", 7)
+    graph_add_edge(g, "b", "c", 10)
+
+    mut na, oka = graph_neighbours(g, "a")
+    assert(oka && len(na) == 1, "a has 1")
+    assert(na[0].to == "b" && na[0].weight == 5, "a->b")
+}

@@ -1,0 +1,91 @@
+// Union-Find (Disjoint Set)
+// Keeps track of elements split into disjoint sets.
+// `find` returns a set representative, and `union` merges two sets.
+// Path compression and union by size keep operations very fast in practice.
+
+import @arrays
+
+const UnionFind struct {
+    parent [i64]
+    sizes [i64]
+    count i64
+}
+
+do uf_new(n i64) -> UnionFind {
+    mut parent [i64] = {}
+    mut sizes [i64] = {}
+    mut i i64 = 0
+    for i < n {
+        arrays.append(parent, i)
+        arrays.append(sizes, 1)
+        i += 1
+    }
+    return UnionFind{parent: parent, sizes: sizes, count: n}
+}
+
+do uf_find(&self UnionFind, x i64) -> i64 {
+    // path compression: point nodes directly to the root
+    if self.parent[x] != x {
+        self.parent[x] = uf_find(self, self.parent[x])
+    }
+    return self.parent[x]
+}
+
+do uf_union(&self UnionFind, a i64, b i64) -> bool {
+    mut ra i64 = uf_find(self, a)
+    mut rb i64 = uf_find(self, b)
+    if ra == rb { return false }
+
+    // attach smaller tree under larger tree
+    if self.sizes[ra] < self.sizes[rb] {
+        self.parent[ra] = rb
+        self.sizes[rb] += self.sizes[ra]
+    } otherwise {
+        self.parent[rb] = ra
+        self.sizes[ra] += self.sizes[rb]
+    }
+
+    self.count -= 1
+    return true
+}
+
+do uf_is_same_set(&self UnionFind, a i64, b i64) -> bool {
+    return uf_find(self, a) == uf_find(self, b)
+}
+
+do uf_count(self UnionFind) -> i64 {
+    return self.count
+}
+
+#test
+do test_union_find() {
+    mut uf = uf_new(10)
+    assert(uf_find(uf, 0) == 0, "f0")
+    assert(uf_find(uf, 9) == 9, "f9")
+    assert(!uf_is_same_set(uf, 0, 1), "diff")
+    assert(uf_count(uf) == 10, "count 10")
+
+    assert(uf_union(uf, 0, 1), "u01")
+    assert(uf_union(uf, 1, 2), "u12")
+    assert(uf_union(uf, 2, 3), "u23")
+    assert(!uf_union(uf, 0, 2), "u02 again")
+    assert(uf_union(uf, 4, 5), "u45")
+    assert(uf_union(uf, 5, 6), "u56")
+    assert(uf_union(uf, 6, 7), "u67")
+    assert(uf_union(uf, 7, 8), "u78")
+    assert(uf_union(uf, 8, 9), "u89")
+    assert(!uf_union(uf, 7, 9), "u79 again")
+
+    assert(uf_find(uf, 0) != uf_find(uf, 9), "different sets")
+    assert(uf_find(uf, 0) == uf_find(uf, 3), "same 0-3")
+    assert(uf_find(uf, 4) == uf_find(uf, 9), "same 4-9")
+    assert(uf_is_same_set(uf, 0, 3), "same")
+    assert(uf_is_same_set(uf, 4, 9), "same")
+    assert(!uf_is_same_set(uf, 0, 9), "diff")
+    assert(uf_count(uf) == 2, "count 2")
+
+    assert(uf_union(uf, 3, 4), "u34")
+    assert(uf_find(uf, 0) == uf_find(uf, 9), "all same")
+    assert(uf_count(uf) == 1, "count 1")
+    assert(uf_is_same_set(uf, 0, 9), "same all")
+}

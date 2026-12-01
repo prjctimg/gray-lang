@@ -1,0 +1,64 @@
+// Bloom Filter
+// A probabilistic set: "definitely not present" or "maybe present".
+// It hashes items into a bit array with multiple hash functions.
+// False positives are possible; false negatives are not (for inserted items).
+
+import @arrays
+
+const BloomFilter struct {
+    bits [bool]
+    size i64
+    hash_count i64
+}
+
+do bf_hash(item i64, seed i64, size i64) -> i64 {
+    mut x i64 = item * 1103515245 + 12345 + seed * 2654435761
+    if x < 0 { x = 0 - x }
+    return x % size
+}
+
+do bf_new(size i64, hash_count i64) -> BloomFilter {
+    mut bits [bool] = {}
+    mut i i64 = 0
+    for i < size { arrays.append(bits, false); i += 1 }
+    mut hc i64 = hash_count
+    if hc < 1 { hc = 1 }
+    return BloomFilter{bits: bits, size: size, hash_count: hc}
+}
+
+do bf_insert(&self BloomFilter, item i64) {
+    mut i i64 = 0
+    for i < self.hash_count {
+        mut idx i64 = bf_hash(item, i + 1, self.size)
+        self.bits[idx] = true
+        i += 1
+    }
+}
+
+do bf_contains(self BloomFilter, item i64) -> bool {
+    mut i i64 = 0
+    for i < self.hash_count {
+        mut idx i64 = bf_hash(item, i + 1, self.size)
+        if !self.bits[idx] { return false }
+        i += 1
+    }
+    return true
+}
+
+#test
+do test_bloom_no_false_negatives() {
+    mut bf = bf_new(1024, 5)
+    mut i i64 = 0
+    for i < 100 { bf_insert(bf, i * 7 + 3); i += 1 }
+    i = 0
+    for i < 100 { assert(bf_contains(bf, i * 7 + 3), "inserted must be found"); i += 1 }
+}
+
+#test
+do test_bloom_basic() {
+    mut bf = bf_new(256, 3)
+    bf_insert(bf, 42)
+    bf_insert(bf, 99)
+    assert(bf_contains(bf, 42), "has 42")
+    assert(bf_contains(bf, 99), "has 99")
+}

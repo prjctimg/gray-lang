@@ -1,0 +1,75 @@
+// Count-Min Sketch
+// A probabilistic frequency table for streams. It uses several hash functions
+// and counters; queries return an estimate that may overcount but won't undercount.
+
+import @arrays
+
+const CountMinSketch struct {
+    width i64
+    depth i64
+    counts [[i64]]
+}
+
+do cms_hash(item i64, seed i64, width i64) -> i64 {
+    mut x i64 = item * 1103515245 + 12345 + seed * 2654435761
+    if x < 0 { x = 0 - x }
+    return x % width
+}
+
+do cms_new(width i64, depth i64) -> CountMinSketch {
+    mut counts [[i64]] = {}
+    mut r i64 = 0
+    for r < depth {
+        mut row [i64] = {}
+        mut c i64 = 0
+        for c < width { arrays.append(row, 0); c += 1 }
+        arrays.append(counts, row)
+        r += 1
+    }
+    return CountMinSketch{width: width, depth: depth, counts: counts}
+}
+
+do cms_increment_by(&self CountMinSketch, item i64, count i64) {
+    mut r i64 = 0
+    for r < self.depth {
+        mut col i64 = cms_hash(item, r + 1, self.width)
+        mut row [i64] = self.counts[r]
+        row[col] += count
+        self.counts[r] = row
+        r += 1
+    }
+}
+
+do cms_increment(&self CountMinSketch, item i64) { cms_increment_by(self, item, 1) }
+
+do cms_get_count(self CountMinSketch, item i64) -> i64 {
+    mut min_count i64 = -1
+    mut r i64 = 0
+    for r < self.depth {
+        mut col i64 = cms_hash(item, r + 1, self.width)
+        mut row [i64] = self.counts[r]
+        mut v i64 = row[col]
+        if min_count == -1 || v < min_count { min_count = v }
+        r += 1
+    }
+    if min_count < 0 { return 0 }
+    return min_count
+}
+
+#test
+do test_cms_basic() {
+    mut cms = cms_new(50, 7)
+    cms_increment(cms, 1)
+    cms_increment(cms, 1)
+    cms_increment(cms, 2)
+    assert(cms_get_count(cms, 1) == 2, "exact small")
+    assert(cms_get_count(cms, 2) == 1, "exact small")
+}
+
+#test
+do test_cms_increment_by() {
+    mut cms = cms_new(64, 5)
+    cms_increment_by(cms, 10, 5)
+    cms_increment_by(cms, 10, 3)
+    assert(cms_get_count(cms, 10) >= 8, ">=8")
+}

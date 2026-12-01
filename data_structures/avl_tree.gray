@@ -1,0 +1,247 @@
+// AVL Tree
+// An AVL tree is a self-balancing BST. After inserts/removals it checks node
+// heights and rotates when the left/right height difference becomes > 1.
+
+import @arrays
+
+const AVLNode struct {
+    value i64
+    height i64
+    left ^AVLNode
+    right ^AVLNode
+}
+
+const AVLTree struct {
+    root ^AVLNode
+    length i64
+}
+
+do avl_new() -> AVLTree { return AVLTree{root: nil, length: 0} }
+
+do avl_height(node ^AVLNode) -> i64 {
+    if node == nil { return 0 }
+    return node^.height
+}
+
+do avl_max(a i64, b i64) -> i64 {
+    if a > b { return a }
+    return b
+}
+
+do avl_update_height(node ^AVLNode) {
+    if node == nil { return }
+    node^.height = 1 + avl_max(avl_height(node^.left), avl_height(node^.right))
+}
+
+do avl_balance_factor(node ^AVLNode) -> i64 {
+    if node == nil { return 0 }
+    return avl_height(node^.left) - avl_height(node^.right)
+}
+
+do avl_rotate_right(y ^AVLNode) -> ^AVLNode {
+    mut x ^AVLNode = y^.left
+    mut t2 ^AVLNode = x^.right
+    x^.right = y
+    y^.left = t2
+    avl_update_height(y)
+    avl_update_height(x)
+    return x
+}
+
+do avl_rotate_left(x ^AVLNode) -> ^AVLNode {
+    mut y ^AVLNode = x^.right
+    mut t2 ^AVLNode = y^.left
+    y^.left = x
+    x^.right = t2
+    avl_update_height(x)
+    avl_update_height(y)
+    return y
+}
+
+do avl_rebalance(node ^AVLNode) -> ^AVLNode {
+    if node == nil { return nil }
+    avl_update_height(node)
+    mut bf i64 = avl_balance_factor(node)
+
+    if bf > 1 {
+        if avl_balance_factor(node^.left) < 0 { node^.left = avl_rotate_left(node^.left) }
+        return avl_rotate_right(node)
+    }
+    if bf < -1 {
+        if avl_balance_factor(node^.right) > 0 { node^.right = avl_rotate_right(node^.right) }
+        return avl_rotate_left(node)
+    }
+    return node
+}
+
+do avl_insert_node(node ^AVLNode, value i64, &inserted bool) -> ^AVLNode {
+    if node == nil {
+        mut n ^AVLNode = new(AVLNode)
+        n^.value = value
+        n^.height = 1
+        n^.left = nil
+        n^.right = nil
+        inserted = true
+        return n
+    }
+
+    if value < node^.value {
+        node^.left = avl_insert_node(node^.left, value, inserted)
+    } or value > node^.value {
+        node^.right = avl_insert_node(node^.right, value, inserted)
+    } otherwise {
+        inserted = false
+        return node
+    }
+
+    if inserted { return avl_rebalance(node) }
+    return node
+}
+
+do avl_insert(&self AVLTree, value i64) -> bool {
+    mut inserted bool = false
+    self.root = avl_insert_node(self.root, value, inserted)
+    if inserted { self.length += 1 }
+    return inserted
+}
+
+do avl_contains_node(node ^AVLNode, value i64) -> bool {
+    if node == nil { return false }
+    if value == node^.value { return true }
+    if value < node^.value { return avl_contains_node(node^.left, value) }
+    return avl_contains_node(node^.right, value)
+}
+
+do avl_contains(self AVLTree, value i64) -> bool { return avl_contains_node(self.root, value) }
+
+do avl_take_min(&node ^AVLNode) -> ^AVLNode {
+    if node == nil { return nil }
+    if node^.left != nil {
+        mut small ^AVLNode = avl_take_min(node^.left)
+        node = avl_rebalance(node)
+        return small
+    }
+    mut taken ^AVLNode = node
+    node = node^.right
+    taken^.right = nil
+    return taken
+}
+
+do avl_merge(left ^AVLNode, right ^AVLNode) -> ^AVLNode {
+    mut r ^AVLNode = right
+    mut min_node ^AVLNode = avl_take_min(r)
+    min_node^.left = left
+    min_node^.right = r
+    return avl_rebalance(min_node)
+}
+
+do avl_remove_node(node ^AVLNode, value i64, &removed bool) -> ^AVLNode {
+    if node == nil { removed = false; return nil }
+
+    if value < node^.value {
+        node^.left = avl_remove_node(node^.left, value, removed)
+    } or value > node^.value {
+        node^.right = avl_remove_node(node^.right, value, removed)
+    } otherwise {
+        removed = true
+        mut l ^AVLNode = node^.left
+        mut r ^AVLNode = node^.right
+        if l == nil && r == nil { return nil }
+        if l == nil { return r }
+        if r == nil { return l }
+        return avl_merge(l, r)
+    }
+
+    if removed { return avl_rebalance(node) }
+    return node
+}
+
+do avl_remove(&self AVLTree, value i64) -> bool {
+    mut removed bool = false
+    self.root = avl_remove_node(self.root, value, removed)
+    if removed { self.length -= 1 }
+    return removed
+}
+
+do avl_len(self AVLTree) -> i64 { return self.length }
+do avl_is_empty(self AVLTree) -> bool { return self.length == 0 }
+
+do avl_inorder(node ^AVLNode, &out [i64]) {
+    if node == nil { return }
+    avl_inorder(node^.left, out)
+    arrays.append(out, node^.value)
+    avl_inorder(node^.right, out)
+}
+
+do avl_sorted(self AVLTree) -> [i64] {
+    mut out [i64] = {}
+    avl_inorder(self.root, out)
+    return out
+}
+
+do avl_is_balanced_node(node ^AVLNode) -> bool {
+    if node == nil { return true }
+    mut bf i64 = avl_balance_factor(node)
+    if bf < -1 || bf > 1 { return false }
+    return avl_is_balanced_node(node^.left) && avl_is_balanced_node(node^.right)
+}
+
+do avl_is_balanced(self AVLTree) -> bool { return avl_is_balanced_node(self.root) }
+
+#test
+do test_avl_len() {
+    mut t = avl_new()
+    mut _ = avl_insert(t, 1)
+    mut _ = avl_insert(t, 2)
+    mut _ = avl_insert(t, 3)
+    assert(avl_len(t) == 3, "len 3")
+}
+
+#test
+do test_avl_contains() {
+    mut t = avl_new()
+    mut _ = avl_insert(t, 1)
+    mut _ = avl_insert(t, 2)
+    mut _ = avl_insert(t, 3)
+    assert(avl_contains(t, 1), "has 1")
+    assert(!avl_contains(t, 4), "no 4")
+}
+
+#test
+do test_avl_insert() {
+    mut t = avl_new()
+    assert(avl_insert(t, 1), "ins1")
+    assert(!avl_insert(t, 1), "ins1 again")
+}
+
+#test
+do test_avl_remove() {
+    mut t = avl_new()
+    for i in range(1, 8) { mut _ = avl_insert(t, i) }
+    assert(avl_remove(t, 4), "rem 4")
+    assert(!avl_remove(t, 4), "rem 4 again")
+}
+
+#test
+do test_avl_sorted() {
+    mut t = avl_new()
+    mut i i64 = 7
+    for i >= 1 { mut _ = avl_insert(t, i); i -= 1 }
+    mut s = avl_sorted(t)
+    mut j i64 = 0
+    for j < len(s) {
+        assert(s[j] == j + 1, "sorted")
+        j += 1
+    }
+}
+
+#test
+do test_avl_balanced() {
+    mut t = avl_new()
+    for i in range(1, 8) { mut _ = avl_insert(t, i) }
+    assert(avl_is_balanced(t), "balanced after inserts")
+    for i in range(1, 8) {
+        mut _ = avl_remove(t, i)
+        assert(avl_is_balanced(t), "balanced after remove")
+    }
+}
