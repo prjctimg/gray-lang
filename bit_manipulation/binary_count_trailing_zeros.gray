@@ -1,0 +1,67 @@
+// Count trailing zeros in the binary representation of a number.
+
+do binary_count_trailing_zeros(num i64) -> i64 {
+    if num == 0 {
+        return 0
+    }
+
+    mut n i64 = num
+    mut count i64 = 0
+    for true {
+        mut bit i64 = n bit_and 1
+        if bit != 0 {
+            break
+        }
+        count += 1
+        n = n bit_shift_right 1
+    }
+    return count
+}
+
+// Alternative using the lowest-set-bit trick: n & -n isolates it.
+do binary_count_trailing_zeros_bitwise(num i64) -> i64 {
+    if num == 0 {
+        return 0
+    }
+
+    mut lowest i64 = num bit_and (0 - num)
+    mut count i64 = 0
+    for lowest > 1 {
+        lowest = lowest bit_shift_right 1
+        count += 1
+    }
+    return count
+}
+
+#test
+do test_basic_cases() {
+    assert(binary_count_trailing_zeros(25) == 0, "25")
+    assert(binary_count_trailing_zeros(36) == 2, "36")
+    assert(binary_count_trailing_zeros(16) == 4, "16")
+    assert(binary_count_trailing_zeros(58) == 1, "58")
+    assert(binary_count_trailing_zeros(4294967296) == 32, "2^32")
+}
+
+#test
+do test_zero() {
+    assert(binary_count_trailing_zeros(0) == 0, "0")
+}
+
+#test
+do test_powers_of_two() {
+    assert(binary_count_trailing_zeros(1) == 0, "1")
+    assert(binary_count_trailing_zeros(2) == 1, "2")
+    assert(binary_count_trailing_zeros(4) == 2, "4")
+    assert(binary_count_trailing_zeros(8) == 3, "8")
+    assert(binary_count_trailing_zeros(1024) == 10, "1024")
+}
+
+#test
+do test_bitwise_matches() {
+    mut cases [i64] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 16, 25, 36, 58, 64, 100, 128, 256, 512, 1024, 4294967296}
+    for_each num in cases {
+        mut a i64 = binary_count_trailing_zeros(num)
+        mut b i64 = binary_count_trailing_zeros_bitwise(num)
+        assert(a == b, "mismatch")
+    }
+}

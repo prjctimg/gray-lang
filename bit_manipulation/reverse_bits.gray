@@ -1,0 +1,38 @@
+// Reverse the bits of a 32-bit value.
+
+do reverse_bits(n i64) -> i64 {
+    mut result i64 = 0
+    mut num i64 = n
+    // keep only 32 bits of input
+    mut mask32 i64 = (1 bit_shift_left 32) - 1
+    num = num bit_and mask32
+
+    mut i i64 = 0
+    for i < 32 {
+        result = result bit_shift_left 1
+        mut bit i64 = num bit_and 1
+        result = result bit_or bit
+        num = num bit_shift_right 1
+        i += 1
+    }
+
+    // return as unsigned 32-bit value stored in i64
+    result = result bit_and mask32
+    return result
+}
+
+#test
+do test_reverse_bits() {
+    assert(reverse_bits(43261596) == 964176192, "basic")
+    assert(reverse_bits(1) == 2147483648, "one")
+    assert(reverse_bits(4294967293) == 3221225471, "large")
+    assert(reverse_bits(0) == 0, "zero")
+    assert(reverse_bits(4294967295) == 4294967295, "max u32")
+    assert(reverse_bits(2863311530) == 1431655765, "alternating")
+}
+
+#test
+do test_reverse_twice() {
+    mut n i64 = 12345678
+    assert(reverse_bits(reverse_bits(n)) == n, "twice")
+}

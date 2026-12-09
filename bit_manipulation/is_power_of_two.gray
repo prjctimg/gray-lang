@@ -1,0 +1,46 @@
+// Check whether a number is a power of two using bit manipulation.
+
+do is_power_of_two(number i64) -> (bool, bool) {
+    if number < 0 {
+        return false, false
+    }
+
+    // For powers of two, n & (n - 1) == 0.
+    // Note: 0 returns true here, matching the Rust reference behavior.
+    mut n i64 = number
+    mut is_pow bool = (n bit_and (n - 1)) == 0
+    if n == 0 {
+        is_pow = true
+    }
+    return is_pow, true
+}
+
+#test
+do test_basic() {
+    mut v0, ok0 = is_power_of_two(0)
+    assert(ok0 && v0 == true, "0")
+    mut v1, ok1 = is_power_of_two(1)
+    assert(ok1 && v1 == true, "1")
+    mut v2, ok2 = is_power_of_two(2)
+    assert(ok2 && v2 == true, "2")
+    mut v3, ok3 = is_power_of_two(3)
+    assert(ok3 && v3 == false, "3")
+    mut v4, ok4 = is_power_of_two(4)
+    assert(ok4 && v4 == true, "4")
+    mut v6, ok6 = is_power_of_two(6)
+    assert(ok6 && v6 == false, "6")
+}
+
+#test
+do test_more() {
+    mut v8, ok8 = is_power_of_two(8)
+    assert(ok8 && v8 == true, "8")
+    mut v16, ok16 = is_power_of_two(16)
+    assert(ok16 && v16 == true, "16")
+    mut v17, ok17 = is_power_of_two(17)
+    assert(ok17 && v17 == false, "17")
+    mut v1024, ok1024 = is_power_of_two(1024)
+    assert(ok1024 && v1024 == true, "1024")
+    mut _, okn = is_power_of_two(-1)
+    assert(!okn, "negative")
+}

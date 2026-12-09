@@ -1,0 +1,89 @@
+// Two's complement representation for a non-positive integer.
+// Returns (binary_string, ok).
+
+do to_binary(n i64) -> string {
+    if n == 0 {
+        return "0"
+    }
+    mut val i64 = n
+    mut out string = ""
+    for val > 0 {
+        mut bit i64 = val bit_and 1
+        if bit == 1 {
+            out = "1" + out
+        } otherwise {
+            out = "0" + out
+        }
+        val = val bit_shift_right 1
+    }
+    return out
+}
+
+do repeat_char(ch string, count i64) -> string {
+    mut out string = ""
+    mut i i64 = 0
+    for i < count {
+        out = out + ch
+        i += 1
+    }
+    return out
+}
+
+do twos_complement(number i64) -> (string, bool) {
+    if number > 0 {
+        return "", false
+    }
+    if number == 0 {
+        return "0b0", true
+    }
+
+    mut abs_num i64 = 0 - number
+    mut abs_bin string = to_binary(abs_num)
+    mut bin_len i64 = len(abs_bin)
+
+    // twos complement value = abs(number) - 2^bin_len
+    mut pow2 i64 = 1 bit_shift_left bin_len
+    mut tc_val i64 = abs_num - pow2
+
+    mut tc_abs i64 = tc_val
+    if tc_abs < 0 {
+        tc_abs = 0 - tc_abs
+    }
+
+    mut tc_str string = to_binary(tc_abs)
+
+    mut padding i64 = bin_len - len(tc_str)
+    if padding > 0 {
+        tc_str = repeat_char("0", padding) + tc_str
+    }
+
+    return "0b1" + tc_str, true
+}
+
+#test
+do test_twos_complement() {
+    mut r0, ok0 = twos_complement(0)
+    assert(ok0 && r0 == "0b0", "0")
+    mut r1, ok1 = twos_complement(-1)
+    assert(ok1 && r1 == "0b11", "-1")
+    mut r5, ok5 = twos_complement(-5)
+    assert(ok5 && r5 == "0b1011", "-5")
+    mut r17, ok17 = twos_complement(-17)
+    assert(ok17 && r17 == "0b101111", "-17")
+    mut r207, ok207 = twos_complement(-207)
+    assert(ok207 && r207 == "0b100110001", "-207")
+}
+
+#test
+do test_more() {
+    mut r2, ok2 = twos_complement(-2)
+    assert(ok2 && r2 == "0b110", "-2")
+    mut r3, ok3 = twos_complement(-3)
+    assert(ok3 && r3 == "0b101", "-3")
+    mut r4, ok4 = twos_complement(-4)
+    assert(ok4 && r4 == "0b1100", "-4")
+    mut r8, ok8 = twos_complement(-8)
+    assert(ok8 && r8 == "0b11000", "-8")
+    mut _, okp = twos_complement(1)
+    assert(!okp, "positive error")
+}

@@ -1,0 +1,60 @@
+// Find the missing number in a sequence of consecutive integers.
+// Uses XOR so paired values cancel out.
+
+do find_missing_number(nums [i64]) -> (i64, bool) {
+    if len(nums) == 0 {
+        return 0, false
+    }
+    if len(nums) == 1 {
+        return 0, false
+    }
+
+    mut low i64 = nums[0]
+    mut high i64 = nums[0]
+    for_each n in nums {
+        if n < low { low = n }
+        if n > high { high = n }
+    }
+
+    mut missing i64 = high
+    mut i i64 = low
+    for i < high {
+        mut index i64 = i - low
+        missing = missing bit_xor i bit_xor nums[index]
+        i += 1
+    }
+
+    return missing, true
+}
+
+#test
+do test_find_missing_number() {
+    mut r1, ok1 = find_missing_number({0, 1, 3, 4})
+    assert(ok1 && r1 == 2, "middle")
+    mut r2, ok2 = find_missing_number({4, 3, 1, 0})
+    assert(ok2 && r2 == 2, "unordered")
+    mut r3, ok3 = find_missing_number({-4, -3, -1, 0})
+    assert(ok3 && r3 == -2, "negative")
+    mut r4, ok4 = find_missing_number({-2, 2, 1, 3, 0})
+    assert(ok4 && r4 == -1, "mixed")
+    mut r5, ok5 = find_missing_number({1, 3, 4, 5, 6})
+    assert(ok5 && r5 == 2, "start")
+    mut r6, ok6 = find_missing_number({6, 5, 4, 2, 1})
+    assert(ok6 && r6 == 3, "unordered2")
+    mut r7, ok7 = find_missing_number({6, 1, 5, 3, 4})
+    assert(ok7 && r7 == 2, "unordered3")
+}
+
+#test
+do test_errors_and_edges() {
+    mut _, ok1 = find_missing_number({})
+    assert(!ok1, "empty")
+    mut _, ok2 = find_missing_number({5})
+    assert(!ok2, "single")
+    mut r3, ok3 = find_missing_number({0, 2})
+    assert(ok3 && r3 == 1, "two")
+    mut r4, ok4 = find_missing_number({100, 101, 103, 104})
+    assert(ok4 && r4 == 102, "large")
+    mut r5, ok5 = find_missing_number({1, 2, 3, 5})
+    assert(ok5 && r5 == 4, "boundary")
+}

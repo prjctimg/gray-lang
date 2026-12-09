@@ -1,0 +1,33 @@
+// Swap odd and even bits in a 32-bit integer.
+
+do swap_odd_even_bits(num i64) -> i64 {
+    mut mask32 i64 = (1 bit_shift_left 32) - 1
+    mut n i64 = num bit_and mask32
+
+    mut even_bits i64 = n bit_and 0xAAAAAAAA
+    mut odd_bits i64 = n bit_and 0x55555555
+
+    mut swapped i64 = (even_bits bit_shift_right 1) bit_or (odd_bits bit_shift_left 1)
+    swapped = swapped bit_and mask32
+    return swapped
+}
+
+#test
+do test_swap_odd_even_bits() {
+    assert(swap_odd_even_bits(0) == 0, "0")
+    assert(swap_odd_even_bits(1) == 2, "1")
+    assert(swap_odd_even_bits(2) == 1, "2")
+    assert(swap_odd_even_bits(3) == 3, "3")
+    assert(swap_odd_even_bits(4) == 8, "4")
+    assert(swap_odd_even_bits(5) == 10, "5")
+    assert(swap_odd_even_bits(6) == 9, "6")
+    assert(swap_odd_even_bits(23) == 43, "23")
+    assert(swap_odd_even_bits(24) == 36, "24")
+}
+
+#test
+do test_edge_cases() {
+    assert(swap_odd_even_bits(4294967295) == 4294967295, "all ones")
+    assert(swap_odd_even_bits(2863311530) == 1431655765, "0xAAAAAAAA")
+    assert(swap_odd_even_bits(1431655765) == 2863311530, "0x55555555")
+}

@@ -1,0 +1,99 @@
+// Binary Coded Decimal (BCD) conversion.
+// Each decimal digit is represented by its 4-bit binary equivalent.
+
+import @arrays
+
+do bcd_digit_to_4bit(d i64) -> string {
+    mut n i64 = d
+    mut b3 i64 = (n / 8) % 2
+    mut b2 i64 = (n / 4) % 2
+    mut b1 i64 = (n / 2) % 2
+    mut b0 i64 = n % 2
+
+    mut out string = ""
+    if b3 == 1 { out = out + "1" } otherwise { out = out + "0" }
+    if b2 == 1 { out = out + "1" } otherwise { out = out + "0" }
+    if b1 == 1 { out = out + "1" } otherwise { out = out + "0" }
+    if b0 == 1 { out = out + "1" } otherwise { out = out + "0" }
+    return out
+}
+
+do binary_coded_decimal(number i64) -> string {
+    mut num i64 = number
+    if num < 0 {
+        num = 0
+    }
+
+    // collect digits in reverse, then build forward
+    mut digits [i64] = {}
+    if num == 0 {
+        digits = {0}
+    } otherwise {
+        mut tmp i64 = num
+        for tmp > 0 {
+            arrays.append(digits, tmp % 10)
+            tmp = tmp / 10
+        }
+    }
+
+    mut bcd string = "0b"
+    mut i i64 = len(digits) - 1
+    for i >= 0 {
+        bcd = bcd + bcd_digit_to_4bit(digits[i])
+        i -= 1
+    }
+    return bcd
+}
+
+#test
+do test_zero() {
+    assert(binary_coded_decimal(0) == "0b0000", "zero")
+}
+
+#test
+do test_single_digit() {
+    assert(binary_coded_decimal(1) == "0b0001", "1")
+    assert(binary_coded_decimal(2) == "0b0010", "2")
+    assert(binary_coded_decimal(3) == "0b0011", "3")
+    assert(binary_coded_decimal(4) == "0b0100", "4")
+    assert(binary_coded_decimal(5) == "0b0101", "5")
+    assert(binary_coded_decimal(6) == "0b0110", "6")
+    assert(binary_coded_decimal(7) == "0b0111", "7")
+    assert(binary_coded_decimal(8) == "0b1000", "8")
+    assert(binary_coded_decimal(9) == "0b1001", "9")
+}
+
+#test
+do test_two_digits() {
+    assert(binary_coded_decimal(10) == "0b00010000", "10")
+    assert(binary_coded_decimal(12) == "0b00010010", "12")
+    assert(binary_coded_decimal(25) == "0b00100101", "25")
+    assert(binary_coded_decimal(99) == "0b10011001", "99")
+}
+
+#test
+do test_three_digits() {
+    assert(binary_coded_decimal(100) == "0b000100000000", "100")
+    assert(binary_coded_decimal(123) == "0b000100100011", "123")
+    assert(binary_coded_decimal(456) == "0b010001010110", "456")
+    assert(binary_coded_decimal(987) == "0b100110000111", "987")
+}
+
+#test
+do test_large_numbers() {
+    assert(binary_coded_decimal(1234) == "0b0001001000110100", "1234")
+    assert(binary_coded_decimal(9999) == "0b1001100110011001", "9999")
+}
+
+#test
+do test_negative_numbers() {
+    assert(binary_coded_decimal(-1) == "0b0000", "-1")
+    assert(binary_coded_decimal(-2) == "0b0000", "-2")
+    assert(binary_coded_decimal(-100) == "0b0000", "-100")
+}
+
+#test
+do test_each_digit_encoding() {
+    assert(binary_coded_decimal(67) == "0b01100111", "67")
+    assert(binary_coded_decimal(305) == "0b001100000101", "305")
+}

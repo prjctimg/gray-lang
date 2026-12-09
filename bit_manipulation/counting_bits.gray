@@ -1,0 +1,27 @@
+// Count the number of set bits (1s) in an integer.
+// Uses Brian Kernighan's algorithm: clear the lowest set bit each iteration.
+
+do count_set_bits(n i64) -> i64 {
+    mut value i64 = n
+    mut count i64 = 0
+    for value > 0 {
+        value = value bit_and (value - 1)
+        count += 1
+    }
+    return count
+}
+
+#test
+do test_count_set_bits() {
+    assert(count_set_bits(0) == 0, "0")
+    assert(count_set_bits(1) == 1, "1")
+    assert(count_set_bits(16) == 1, "16")
+    assert(count_set_bits(170) == 4, "0b10101010")
+    assert(count_set_bits(219) == 6, "0b11011011")
+}
+
+#test
+do test_more() {
+    assert(count_set_bits(7) == 3, "7")
+    assert(count_set_bits(255) == 8, "255")
+}

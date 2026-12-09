@@ -1,0 +1,201 @@
+// Binary shift operations with binary string output.
+
+do repeat_char(ch string, count i64) -> string {
+    mut out string = ""
+    mut i i64 = 0
+    for i < count {
+        out = out + ch
+        i += 1
+    }
+    return out
+}
+
+do to_binary(n i64) -> string {
+    if n == 0 {
+        return "0"
+    }
+    mut val i64 = n
+    mut out string = ""
+    for val > 0 {
+        mut bit i64 = val bit_and 1
+        if bit == 1 {
+            out = "1" + out
+        } otherwise {
+            out = "0" + out
+        }
+        val = val bit_shift_right 1
+    }
+    return out
+}
+
+do logical_left_shift(number i64, shift_amount i64) -> (string, bool) {
+    if number < 0 || shift_amount < 0 {
+        return "", false
+    }
+
+    mut bin_str string = to_binary(number)
+    mut zeros string = repeat_char("0", shift_amount)
+    return "0b" + bin_str + zeros, true
+}
+
+do logical_right_shift(number i64, shift_amount i64) -> (string, bool) {
+    if number < 0 || shift_amount < 0 {
+        return "", false
+    }
+
+    mut shifted i64 = number bit_shift_right shift_amount
+    if shifted < 0 {
+        shifted = 0
+    }
+    return "0b" + to_binary(shifted), true
+}
+
+do arithmetic_right_shift(number i64, shift_amount i64) -> (string, bool) {
+    if shift_amount < 0 {
+        return "", false
+    }
+
+    mut binary_number string = ""
+    if number >= 0 {
+        binary_number = "0" + to_binary(number)
+    } otherwise {
+        mut abs_num i64 = 0 - number
+        mut abs_bin string = to_binary(abs_num)
+        mut binary_number_length i64 = len(abs_bin)
+
+        // compute abs(number) - (1 << binary_number_length)
+        mut pow2 i64 = 1 bit_shift_left binary_number_length
+        mut subtracted i64 = abs_num - pow2
+
+        mut bin_result string = ""
+        if subtracted < 0 {
+            mut abs_sub i64 = 0 - subtracted
+            bin_result = to_binary(abs_sub)
+        } otherwise {
+            bin_result = to_binary(subtracted)
+        }
+
+        mut padding string = ""
+        if binary_number_length > len(bin_result) {
+            padding = repeat_char("0", binary_number_length - len(bin_result))
+        }
+        binary_number = "1" + padding + bin_result
+    }
+
+    if shift_amount >= len(binary_number) {
+        mut sign_char string = ""
+        if len(binary_number) > 0 {
+            // first char
+            mut first = binary_number[0]
+            if first == '1' {
+                sign_char = "1"
+            } otherwise {
+                sign_char = "0"
+            }
+        }
+        return "0b" + repeat_char(sign_char, len(binary_number)), true
+    }
+
+    mut sign_char2 string = "0"
+    mut first2 = binary_number[0]
+    if first2 == '1' {
+        sign_char2 = "1"
+    }
+
+    // slice: binary_number[:len(binary_number)-shift_amount]
+    mut end_idx i64 = len(binary_number) - shift_amount
+    mut slice string = ""
+    mut i i64 = 0
+    for i < end_idx {
+        mut ch = binary_number[i]
+        if ch == '1' {
+            slice = slice + "1"
+        } otherwise {
+            slice = slice + "0"
+        }
+        i += 1
+    }
+
+    return "0b" + repeat_char(sign_char2, shift_amount) + slice, true
+}
+
+do arithmetic_left_shift(number i64, shift_amount i64) -> (string, bool) {
+    if shift_amount < 0 {
+        return "", false
+    }
+
+    mut shifted i64 = number bit_shift_left shift_amount
+    // mimic Rust casting to u32 for binary formatting when number is negative
+    if number < 0 {
+        // represent as 32-bit two's complement binary
+        mut val i64 = shifted
+        // mask to 32 bits
+        mut mask i64 = (1 bit_shift_left 32) - 1
+        val = val bit_and mask
+        return "0b" + to_binary(val), true
+    }
+
+    return "0b" + to_binary(shifted), true
+}
+
+#test
+do test_logical_left_shift() {
+    mut r1, ok1 = logical_left_shift(0, 1)
+    assert(ok1 && r1 == "0b00", "0<<1")
+    mut r2, ok2 = logical_left_shift(1, 1)
+    assert(ok2 && r2 == "0b10", "1<<1")
+    mut r3, ok3 = logical_left_shift(1, 5)
+    assert(ok3 && r3 == "0b100000", "1<<5")
+    mut r4, ok4 = logical_left_shift(17, 2)
+    assert(ok4 && r4 == "0b1000100", "17<<2")
+    mut r5, ok5 = logical_left_shift(1983, 4)
+    assert(ok5 && r5 == "0b111101111110000", "1983<<4")
+    mut _, ok6 = logical_left_shift(-1, 1)
+    assert(!ok6, "neg number")
+    mut _, ok7 = logical_left_shift(1, -1)
+    assert(!ok7, "neg shift")
+}
+
+#test
+do test_logical_right_shift() {
+    mut r1, ok1 = logical_right_shift(0, 1)
+    assert(ok1 && r1 == "0b0", "0>>1")
+    mut r2, ok2 = logical_right_shift(1, 1)
+    assert(ok2 && r2 == "0b0", "1>>1")
+    mut r3, ok3 = logical_right_shift(1, 5)
+    assert(ok3 && r3 == "0b0", "1>>5")
+    mut r4, ok4 = logical_right_shift(17, 2)
+    assert(ok4 && r4 == "0b100", "17>>2")
+    mut r5, ok5 = logical_right_shift(1983, 4)
+    assert(ok5 && r5 == "0b1111011", "1983>>4")
+    mut _, ok6 = logical_right_shift(-1, 1)
+    assert(!ok6, "neg number")
+    mut _, ok7 = logical_right_shift(1, -1)
+    assert(!ok7, "neg shift")
+}
+
+#test
+do test_arithmetic_right_shift() {
+    mut r1, ok1 = arithmetic_right_shift(0, 1)
+    assert(ok1 && r1 == "0b00", "0")
+    mut r2, ok2 = arithmetic_right_shift(1, 1)
+    assert(ok2 && r2 == "0b00", "1")
+    mut r3, ok3 = arithmetic_right_shift(-1, 1)
+    assert(ok3 && r3 == "0b11", "-1")
+    mut r4, ok4 = arithmetic_right_shift(17, 2)
+    assert(ok4 && r4 == "0b000100", "17")
+    mut r5, ok5 = arithmetic_right_shift(-17, 2)
+    assert(ok5 && r5 == "0b111011", "-17")
+    mut r6, ok6 = arithmetic_right_shift(-1983, 4)
+    assert(ok6 && r6 == "0b111110000100", "-1983")
+}
+
+#test
+do test_arithmetic_left_shift() {
+    mut r1, ok1 = arithmetic_left_shift(1, 5)
+    assert(ok1 && r1 == "0b100000", "1<<5")
+    mut r2, ok2 = arithmetic_left_shift(17, 2)
+    assert(ok2 && r2 == "0b1000100", "17<<2")
+    mut r3, ok3 = arithmetic_left_shift(-1, 2)
+    assert(ok3 && r3 == "0b11111111111111111111111111111100", "-1<<2")
+}

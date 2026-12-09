@@ -1,0 +1,56 @@
+// Find the 1-based index of the rightmost set bit.
+// Returns (index, ok). ok is false for non-positive input.
+
+do index_of_rightmost_set_bit(num i64) -> (i64, bool) {
+    if num <= 0 {
+        return 0, false
+    }
+
+    // isolate lowest set bit: n & -n
+    mut rightmost i64 = num bit_and (0 - num)
+
+    // count position (1-based)
+    mut position i64 = 1
+    mut val i64 = rightmost
+    for val > 1 {
+        val = val bit_shift_right 1
+        position += 1
+    }
+    return position, true
+}
+
+#test
+do test_basic() {
+    mut p1, ok1 = index_of_rightmost_set_bit(18)
+    assert(ok1 && p1 == 2, "18")
+    mut p2, ok2 = index_of_rightmost_set_bit(12)
+    assert(ok2 && p2 == 3, "12")
+    mut p3, ok3 = index_of_rightmost_set_bit(5)
+    assert(ok3 && p3 == 1, "5")
+}
+
+#test
+do test_powers_and_edges() {
+    mut p1, ok1 = index_of_rightmost_set_bit(1)
+    assert(ok1 && p1 == 1, "1")
+    mut p2, ok2 = index_of_rightmost_set_bit(2)
+    assert(ok2 && p2 == 2, "2")
+    mut p4, ok4 = index_of_rightmost_set_bit(16)
+    assert(ok4 && p4 == 5, "16")
+    mut _, ok0 = index_of_rightmost_set_bit(0)
+    assert(!ok0, "0")
+    mut _, okn = index_of_rightmost_set_bit(-1)
+    assert(!okn, "neg")
+}
+
+#test
+do test_more() {
+    mut p6, ok6 = index_of_rightmost_set_bit(6)
+    assert(ok6 && p6 == 2, "6")
+    mut p10, ok10 = index_of_rightmost_set_bit(10)
+    assert(ok10 && p10 == 2, "10")
+    mut p20, ok20 = index_of_rightmost_set_bit(20)
+    assert(ok20 && p20 == 3, "20")
+    mut p1024, ok1024 = index_of_rightmost_set_bit(1024)
+    assert(ok1024 && p1024 == 11, "1024")
+}

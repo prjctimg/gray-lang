@@ -1,0 +1,63 @@
+// Generate an n-bit Gray code sequence.
+
+import @arrays
+
+do generate_gray_code(n i64) -> ([string], bool) {
+    if n == 0 {
+        return {}, false
+    }
+
+    mut result [string] = {}
+    mut num_codes i64 = 1 bit_shift_left n
+    mut i i64 = 0
+    for i < num_codes {
+        mut gray i64 = i bit_xor (i bit_shift_right 1)
+        mut code string = ""
+        mut bit i64 = n - 1
+        for bit >= 0 {
+            mut mask i64 = 1 bit_shift_left bit
+            mut set i64 = gray bit_and mask
+            if set != 0 {
+                code = code + "1"
+            } otherwise {
+                code = code + "0"
+            }
+            bit -= 1
+        }
+        arrays.append(result, code)
+        i += 1
+    }
+
+    return result, true
+}
+
+
+#test
+do test_gray_code() {
+    mut r0, ok0 = generate_gray_code(0)
+    assert(!ok0, "0 bits")
+    assert(len(r0) == 0, "empty")
+
+    mut r1, ok1 = generate_gray_code(1)
+    assert(ok1, "1 ok")
+    assert(r1[0] == "0", "1.0")
+    assert(r1[1] == "1", "1.1")
+
+    mut r2, ok2 = generate_gray_code(2)
+    assert(ok2, "2 ok")
+    assert(r2[0] == "00", "2.0")
+    assert(r2[1] == "01", "2.1")
+    assert(r2[2] == "11", "2.2")
+    assert(r2[3] == "10", "2.3")
+
+    mut r3, ok3 = generate_gray_code(3)
+    assert(ok3, "3 ok")
+    assert(r3[0] == "000", "3.0")
+    assert(r3[1] == "001", "3.1")
+    assert(r3[2] == "011", "3.2")
+    assert(r3[3] == "010", "3.3")
+    assert(r3[4] == "110", "3.4")
+    assert(r3[5] == "111", "3.5")
+    assert(r3[6] == "101", "3.6")
+    assert(r3[7] == "100", "3.7")
+}

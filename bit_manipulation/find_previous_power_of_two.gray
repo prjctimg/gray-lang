@@ -1,0 +1,59 @@
+// Find the largest power of two <= number.
+// Returns (value, ok). ok is false for negative input.
+
+do find_previous_power_of_two(number i64) -> (i64, bool) {
+    if number < 0 {
+        return 0, false
+    }
+    if number == 0 {
+        return 0, true
+    }
+
+    mut power i64 = 1
+    for power <= number {
+        power = power bit_shift_left 1
+    }
+
+    if number > 1 {
+        return power bit_shift_right 1, true
+    }
+    return 1, true
+}
+
+#test
+do test_basic() {
+    mut v0, ok0 = find_previous_power_of_two(0)
+    assert(ok0 && v0 == 0, "0")
+    mut v1, ok1 = find_previous_power_of_two(1)
+    assert(ok1 && v1 == 1, "1")
+    mut v2, ok2 = find_previous_power_of_two(2)
+    assert(ok2 && v2 == 2, "2")
+    mut v3, ok3 = find_previous_power_of_two(3)
+    assert(ok3 && v3 == 2, "3")
+    mut v4, ok4 = find_previous_power_of_two(4)
+    assert(ok4 && v4 == 4, "4")
+    mut v5, ok5 = find_previous_power_of_two(5)
+    assert(ok5 && v5 == 4, "5")
+}
+
+#test
+do test_powers_and_ranges() {
+    mut v8, ok8 = find_previous_power_of_two(8)
+    assert(ok8 && v8 == 8, "8")
+    mut v15, ok15 = find_previous_power_of_two(15)
+    assert(ok15 && v15 == 8, "15")
+    mut v16, ok16 = find_previous_power_of_two(16)
+    assert(ok16 && v16 == 16, "16")
+    mut v17, ok17 = find_previous_power_of_two(17)
+    assert(ok17 && v17 == 16, "17")
+    mut v100, ok100 = find_previous_power_of_two(100)
+    assert(ok100 && v100 == 64, "100")
+    mut v1000, ok1000 = find_previous_power_of_two(1000)
+    assert(ok1000 && v1000 == 512, "1000")
+}
+
+#test
+do test_negative() {
+    mut _, ok = find_previous_power_of_two(-5)
+    assert(!ok, "negative")
+}

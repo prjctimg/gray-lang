@@ -1,0 +1,72 @@
+// Hamming distance for integers and strings.
+// Distance is the number of positions where values differ.
+
+do bit_count(value i64) -> i64 {
+    mut v i64 = value
+    mut count i64 = 0
+    for v != 0 {
+        mut bit i64 = v bit_and 1
+        if bit == 1 {
+            count += 1
+        }
+        v = v bit_shift_right 1
+    }
+    return count
+}
+
+do hamming_distance(a i64, b i64) -> i64 {
+    return bit_count(a bit_xor b)
+}
+
+do hamming_distance_str(a string, b string) -> (i64, bool) {
+    if len(a) != len(b) {
+        return 0, false
+    }
+
+    mut count i64 = 0
+    mut i i64 = 0
+    for i < len(a) {
+        if a[i] != b[i] {
+            count += 1
+        }
+        i += 1
+    }
+    return count, true
+}
+
+#test
+do test_bit_count() {
+    assert(bit_count(0) == 0, "0")
+    assert(bit_count(11) == 3, "11")
+    assert(bit_count(15) == 4, "15")
+}
+
+#test
+do test_hamming_distance_integers() {
+    assert(hamming_distance(11, 2) == 2, "11,2")
+    assert(hamming_distance(2, 0) == 1, "2,0")
+    assert(hamming_distance(11, 0) == 3, "11,0")
+    assert(hamming_distance(0, 0) == 0, "0,0")
+}
+
+#test
+do test_hamming_distance_strings() {
+    mut d1, ok1 = hamming_distance_str("1101", "1111")
+    assert(ok1 && d1 == 1, "1101/1111")
+    mut d2, ok2 = hamming_distance_str("1111", "1111")
+    assert(ok2 && d2 == 0, "same")
+    mut d3, ok3 = hamming_distance_str("0000", "1111")
+    assert(ok3 && d3 == 4, "all diff")
+    mut d4, ok4 = hamming_distance_str("alpha", "alphb")
+    assert(ok4 && d4 == 1, "alpha")
+    mut d5, ok5 = hamming_distance_str("abcd", "abcd")
+    assert(ok5 && d5 == 0, "abcd")
+    mut d6, ok6 = hamming_distance_str("dcba", "abcd")
+    assert(ok6 && d6 == 4, "dcba")
+}
+
+#test
+do test_hamming_distance_strings_length_mismatch() {
+    mut _, ok = hamming_distance_str("abc", "abcd")
+    assert(!ok, "mismatch")
+}
