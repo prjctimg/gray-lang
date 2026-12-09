@@ -114,25 +114,13 @@ do avl_contains_node(node ^AVLNode, value i64) -> bool {
 
 do avl_contains(self AVLTree, value i64) -> bool { return avl_contains_node(self.root, value) }
 
-do avl_take_min(&node ^AVLNode) -> ^AVLNode {
-    if node == nil { return nil }
-    if node^.left != nil {
-        mut small ^AVLNode = avl_take_min(node^.left)
-        node = avl_rebalance(node)
-        return small
+do avl_min_value_node(node ^AVLNode) -> ^AVLNode {
+    mut cur ^AVLNode = node
+    if cur == nil { return nil }
+    for cur^.left != nil {
+        cur = cur^.left
     }
-    mut taken ^AVLNode = node
-    node = node^.right
-    taken^.right = nil
-    return taken
-}
-
-do avl_merge(left ^AVLNode, right ^AVLNode) -> ^AVLNode {
-    mut r ^AVLNode = right
-    mut min_node ^AVLNode = avl_take_min(r)
-    min_node^.left = left
-    min_node^.right = r
-    return avl_rebalance(min_node)
+    return cur
 }
 
 do avl_remove_node(node ^AVLNode, value i64, &removed bool) -> ^AVLNode {
@@ -144,12 +132,16 @@ do avl_remove_node(node ^AVLNode, value i64, &removed bool) -> ^AVLNode {
         node^.right = avl_remove_node(node^.right, value, removed)
     } otherwise {
         removed = true
-        mut l ^AVLNode = node^.left
-        mut r ^AVLNode = node^.right
-        if l == nil && r == nil { return nil }
-        if l == nil { return r }
-        if r == nil { return l }
-        return avl_merge(l, r)
+        if node^.left == nil {
+            return node^.right
+        }
+        if node^.right == nil {
+            return node^.left
+        }
+        mut succ ^AVLNode = avl_min_value_node(node^.right)
+        node^.value = succ^.value
+        mut removed_succ bool = false
+        node^.right = avl_remove_node(node^.right, succ^.value, removed_succ)
     }
 
     if removed { return avl_rebalance(node) }
@@ -217,7 +209,8 @@ do test_avl_insert() {
 #test
 do test_avl_remove() {
     mut t = avl_new()
-    for i in range(1, 8) { mut _ = avl_insert(t, i) }
+    mut i i64 = 1
+    for i <= 7 { mut _ = avl_insert(t, i); i += 1 }
     assert(avl_remove(t, 4), "rem 4")
     assert(!avl_remove(t, 4), "rem 4 again")
 }
@@ -238,10 +231,13 @@ do test_avl_sorted() {
 #test
 do test_avl_balanced() {
     mut t = avl_new()
-    for i in range(1, 8) { mut _ = avl_insert(t, i) }
+    mut i i64 = 1
+    for i <= 7 { mut _ = avl_insert(t, i); i += 1 }
     assert(avl_is_balanced(t), "balanced after inserts")
-    for i in range(1, 8) {
+    i = 1
+    for i <= 7 {
         mut _ = avl_remove(t, i)
         assert(avl_is_balanced(t), "balanced after remove")
+        i += 1
     }
 }
