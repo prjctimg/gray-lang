@@ -1,0 +1,137 @@
+// Affine cipher.
+// E(x) = (a*x + b) mod m, D(x) = a_inv * (x - b) mod m over a symbol set.
+
+import @strings
+
+do affine_symbols() -> string {
+    return " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+}
+
+do affine_gcd(a i64, b i64) -> i64 {
+    mut x i64 = a
+    mut y i64 = b
+    if x < 0 { x = 0 - x }
+    if y < 0 { y = 0 - y }
+    for y != 0 {
+        t i64 = y
+        y = x % y
+        x = t
+    }
+    return x
+}
+
+do affine_mod_inverse(a i64, m i64) -> (i64, bool) {
+    if affine_gcd(a, m) != 1 { return 0, false }
+    u1 i64 = 1
+    u2 i64 = 0
+    u3 i64 = a
+    v1 i64 = 0
+    v2 i64 = 1
+    v3 i64 = m
+    for v3 != 0 {
+        q i64 = u3 / v3
+        t1 i64 = u1 - q * v1
+        t2 i64 = u2 - q * v2
+        t3 i64 = u3 - q * v3
+        u1 = v1
+        u2 = v2
+        u3 = v3
+        v1 = t1
+        v2 = t2
+        v3 = t3
+    }
+    mut inv i64 = u1 % m
+    if inv < 0 { inv = inv + m }
+    return inv, true
+}
+
+do affine_symbol_index(symbols string, c string) -> i64 {
+    mut i i64 = 0
+    n i64 = len(symbols)
+    for i < n {
+        if strings.slice(symbols, i, i + 1) == c { return i }
+        i += 1
+    }
+    return -1
+}
+
+do check_keys(key_a i64, key_b i64, m i64, is_encrypt bool) -> bool {
+    if is_encrypt {
+        if key_a == 1 { return false }
+        if key_b == 0 { return false }
+    }
+    if key_a == 0 { return false }
+    if key_b < 0 || key_b >= m { return false }
+    if affine_gcd(key_a, m) != 1 { return false }
+    return true
+}
+
+do affine_encrypt(key i64, message string) -> (string, bool) {
+    symbols string = affine_symbols()
+    m i64 = len(symbols)
+    key_a i64 = key / m
+    key_b i64 = key % m
+    if !check_keys(key_a, key_b, m, true) { return "", false }
+
+    mut out string = ""
+    mut i i64 = 0
+    n i64 = len(message)
+    for i < n {
+        c string = strings.slice(message, i, i + 1)
+        idx i64 = affine_symbol_index(symbols, c)
+        if idx >= 0 {
+            eidx i64 = (idx * key_a + key_b) % m
+            out = out + strings.slice(symbols, eidx, eidx + 1)
+        } otherwise {
+            out = out + c
+        }
+        i += 1
+    }
+    return out, true
+}
+
+do affine_decrypt(key i64, message string) -> (string, bool) {
+    symbols string = affine_symbols()
+    m i64 = len(symbols)
+    key_a i64 = key / m
+    key_b i64 = key % m
+    if !check_keys(key_a, key_b, m, false) { return "", false }
+
+    mut inv, ok = affine_mod_inverse(key_a, m)
+    if !ok { return "", false }
+
+    mut out string = ""
+    mut i i64 = 0
+    n i64 = len(message)
+    for i < n {
+        c string = strings.slice(message, i, i + 1)
+        idx i64 = affine_symbol_index(symbols, c)
+        if idx >= 0 {
+            mut val i64 = ((idx - key_b) * inv) % m
+            if val < 0 { val = val + m }
+            out = out + strings.slice(symbols, val, val + 1)
+        } otherwise {
+            out = out + c
+        }
+        i += 1
+    }
+    return out, true
+}
+
+#test
+do test_affine_roundtrip() {
+    plain string = "The affine cipher is a type of monoalphabetic substitution cipher."
+    mut enc, ok1 = affine_encrypt(4545, plain)
+    assert(ok1, "enc ok")
+    assert(enc == "VL}p MM{I}p~{HL}Gp{vp pFsH}pxMpyxIx JHL O}F{~pvuOvF{FuF{xIp~{HL}Gi", "enc value")
+    mut dec, ok2 = affine_decrypt(4545, enc)
+    assert(ok2 && dec == plain, "dec")
+}
+
+#test
+do test_affine_invalid_keys() {
+    mut _, ok1 = affine_encrypt(0, "hello")
+    assert(!ok1, "bad key a")
+    mut _, ok2 = affine_encrypt(95, "hello")
+    assert(!ok2, "weak key b 0")
+}

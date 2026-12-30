@@ -1,0 +1,222 @@
+// Trifid cipher.
+// Fractionates letters into trigrams (base-3 coords), mixes by period, maps back.
+
+import @strings
+
+do char_index(ch string, alphabet string) -> i64 {
+    mut i i64 = 0
+    n i64 = len(alphabet)
+    for i < n {
+        if strings.slice(alphabet, i, i + 1) == ch { return i }
+        i += 1
+    }
+    return -1
+}
+
+do itoa(d i64) -> string {
+    switch d {
+    case 1 { return "1" }
+    case 2 { return "2" }
+    case 3 { return "3" }
+    default { return "0" }
+    }
+}
+
+do atoi1(s string) -> i64 {
+    switch s {
+    case "1" { return 1 }
+    case "2" { return 2 }
+    case "3" { return 3 }
+    default { return 0 }
+    }
+}
+
+do trigram_for_index(idx i64) -> string {
+    a i64 = (idx / 9) + 1
+    rem i64 = idx % 9
+    b i64 = (rem / 3) + 1
+    c i64 = (rem % 3) + 1
+    return itoa(a) + itoa(b) + itoa(c)
+}
+
+do index_for_trigram(tri string) -> i64 {
+    if len(tri) != 3 { return -1 }
+    a i64 = atoi1(strings.slice(tri, 0, 1)) - 1
+    b i64 = atoi1(strings.slice(tri, 1, 2)) - 1
+    c i64 = atoi1(strings.slice(tri, 2, 3)) - 1
+    if a < 0 || a > 2 || b < 0 || b > 2 || c < 0 || c > 2 { return -1 }
+    return a * 9 + b * 3 + c
+}
+
+do tri_clean_upper(s string) -> string {
+    upper string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ.+"
+    lower string = "abcdefghijklmnopqrstuvwxyz.+"
+    mut out string = ""
+    mut i i64 = 0
+    for i < len(s) {
+        c string = strings.slice(s, i, i + 1)
+        mut j i64 = 0
+        for j < len(upper) {
+            if strings.slice(upper, j, j + 1) == c {
+                out = out + c
+                break
+            }
+            if strings.slice(lower, j, j + 1) == c {
+                out = out + strings.slice(upper, j, j + 1)
+                break
+            }
+            j += 1
+        }
+        i += 1
+    }
+    return out
+}
+
+do valid_alpha(alphabet string) -> bool {
+    a string = tri_clean_upper(alphabet)
+    return len(a) == 27
+}
+
+do valid_message(message string, alphabet string) -> bool {
+    a string = tri_clean_upper(alphabet)
+    m string = tri_clean_upper(message)
+    mut i i64 = 0
+    for i < len(m) {
+        if char_index(strings.slice(m, i, i + 1), a) < 0 { return false }
+        i += 1
+    }
+    return true
+}
+
+do encrypt_part(part string, alphabet string) -> string {
+    mut one string = ""
+    mut two string = ""
+    mut three string = ""
+    mut i i64 = 0
+    for i < len(part) {
+        idx i64 = char_index(strings.slice(part, i, i + 1), alphabet)
+        tri string = trigram_for_index(idx)
+        one = one + strings.slice(tri, 0, 1)
+        two = two + strings.slice(tri, 1, 2)
+        three = three + strings.slice(tri, 2, 3)
+        i += 1
+    }
+    return one + two + three
+}
+
+do decrypt_part(part string, alphabet string) -> [string] {
+    mut this_part string = ""
+    mut i i64 = 0
+    for i < len(part) {
+        idx i64 = char_index(strings.slice(part, i, i + 1), alphabet)
+        this_part = this_part + trigram_for_index(idx)
+        i += 1
+    }
+    mut n i64 = len(part)
+    mut out [string] = {"", "", ""}
+    if n == 0 { return out }
+    out[0] = strings.slice(this_part, 0, n)
+    out[1] = strings.slice(this_part, n, 2 * n)
+    out[2] = strings.slice(this_part, 2 * n, 3 * n)
+    return out
+}
+
+do trifid_encrypt(message string, alphabet string, period i64) -> (string, bool) {
+    if !valid_alpha(alphabet) { return "", false }
+    if !valid_message(message, alphabet) { return "", false }
+    if period <= 0 { return "", false }
+    a string = tri_clean_upper(alphabet)
+    m string = tri_clean_upper(message)
+
+    mut encrypted_numeric string = ""
+    mut i i64 = 0
+    for i < len(m) {
+        mut end i64 = i + period
+        if end > len(m) { end = len(m) }
+        chunk string = strings.slice(m, i, end)
+        encrypted_numeric = encrypted_numeric + encrypt_part(chunk, a)
+        i = end
+    }
+
+    mut out string = ""
+    mut j i64 = 0
+    for j + 3 <= len(encrypted_numeric) {
+        tri string = strings.slice(encrypted_numeric, j, j + 3)
+        idx i64 = index_for_trigram(tri)
+        if idx < 0 { return "", false }
+        out = out + strings.slice(a, idx, idx + 1)
+        j += 3
+    }
+    return out, true
+}
+
+do trifid_decrypt(message string, alphabet string, period i64) -> (string, bool) {
+    if !valid_alpha(alphabet) { return "", false }
+    if !valid_message(message, alphabet) { return "", false }
+    if period <= 0 { return "", false }
+    a string = tri_clean_upper(alphabet)
+    m string = tri_clean_upper(message)
+
+    mut out string = ""
+    mut i i64 = 0
+    for i < len(m) {
+        mut end i64 = i + period
+        if end > len(m) { end = len(m) }
+        chunk string = strings.slice(m, i, end)
+        parts [string] = decrypt_part(chunk, a)
+        aa string = parts[0]
+        bb string = parts[1]
+        cc string = parts[2]
+        mut k i64 = 0
+        for k < len(aa) {
+            tri string = strings.slice(aa, k, k + 1) + strings.slice(bb, k, k + 1) + strings.slice(cc, k, k + 1)
+            idx i64 = index_for_trigram(tri)
+            if idx < 0 { return "", false }
+            out = out + strings.slice(a, idx, idx + 1)
+            k += 1
+        }
+        i = end
+    }
+    return out, true
+}
+
+#test
+do test_encrypt_basic() {
+    mut r, ok = trifid_encrypt("I am a boy", "ABCDEFGHIJKLMNOPQRSTUVWXYZ.", 5)
+    assert(ok && r == "BCDGBQY", "enc")
+}
+
+#test
+do test_encrypt_empty() {
+    mut r, ok = trifid_encrypt(" ", "ABCDEFGHIJKLMNOPQRSTUVWXYZ.", 5)
+    assert(ok && r == "", "empty")
+}
+
+#test
+do test_encrypt_custom_alphabet() {
+    mut r, ok = trifid_encrypt("aide toi le c iel ta id era", "FELIXMARDSTBCGHJKNOPQUVWYZ+", 5)
+    assert(ok && r == "FMJFVOISSUFTFPUFEQQC", "custom")
+}
+
+#test
+do test_decrypt_basic() {
+    mut r, ok = trifid_decrypt("BCDGBQY", "ABCDEFGHIJKLMNOPQRSTUVWXYZ.", 5)
+    assert(ok && r == "IAMABOY", "dec")
+}
+
+#test
+do test_decrypt_custom_alphabet() {
+    mut r, ok = trifid_decrypt("FMJFVOISSUFTFPUFEQQC", "FELIXMARDSTBCGHJKNOPQUVWYZ+", 5)
+    assert(ok && r == "AIDETOILECIELTAIDERA", "dec2")
+}
+
+#test
+do test_roundtrip() {
+    msg string = "DEFEND THE EAST WALL OF THE CASTLE."
+    alphabet string = "EPSDUCVWYM.ZLKXNBTFGORIJHAQ"
+    mut enc, ok1 = trifid_encrypt(msg, alphabet, 5)
+    assert(ok1, "enc ok")
+    mut dec, ok2 = trifid_decrypt(enc, alphabet, 5)
+    cleaned string = tri_clean_upper(msg)
+    assert(ok2 && dec == cleaned, "roundtrip")
+}

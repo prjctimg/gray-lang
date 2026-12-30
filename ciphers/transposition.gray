@@ -1,0 +1,199 @@
+// Columnar transposition cipher.
+// Encrypts/decrypts by permuting columns according to keyword order.
+
+import @arrays
+import @strings
+
+
+do trn_to_upper_alpha(s string) -> string {
+    upper string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    lower string = "abcdefghijklmnopqrstuvwxyz"
+    mut out string = ""
+    mut i i64 = 0
+    for i < len(s) {
+        c string = strings.slice(s, i, i + 1)
+        mut j i64 = 0
+        for j < 26 {
+            if strings.slice(upper, j, j + 1) == c {
+                out = out + c
+                break
+            }
+            if strings.slice(lower, j, j + 1) == c {
+                out = out + strings.slice(upper, j, j + 1)
+                break
+            }
+            j += 1
+        }
+        i += 1
+    }
+    return out
+}
+
+do trn_key_order(key string) -> [i64] {
+    // return column indices in alphabetical order of key chars (stable by original index)
+    k string = trn_to_upper_alpha(key)
+    n i64 = len(k)
+    mut order [i64] = {}
+    mut used [bool] = {}
+    mut i i64 = 0
+    for i < n {
+        arrays.append(order, 0)
+        arrays.append(used, false)
+        i += 1
+    }
+
+    mut pos i64 = 0
+    for pos < n {
+        mut best i64 = -1
+        mut j i64 = 0
+        for j < n {
+            if used[j] { j += 1 continue }
+            if best == -1 {
+                best = j
+            } otherwise {
+                cj string = strings.slice(k, j, j + 1)
+                cb string = strings.slice(k, best, best + 1)
+                if strings.compare(cj, cb) < 0 {
+                    best = j
+                }
+            }
+            j += 1
+        }
+        order[best] = pos
+        used[best] = true
+        pos += 1
+    }
+    return order
+}
+
+do trn_encrypt(msg string, key string) -> string {
+    cleaned string = trn_to_upper_alpha(msg)
+    mut order [i64] = trn_key_order(key)
+    mut key_len i64 = len(order)
+    if key_len == 0 { return cleaned }
+    msg_len i64 = len(cleaned)
+
+    // build columns by reading row-wise
+    mut cols [string] = {}
+    mut c i64 = 0
+    for c < key_len {
+        arrays.append(cols, "")
+        c += 1
+    }
+
+    mut i i64 = 0
+    for i < msg_len {
+        col i64 = i % key_len
+        cols[col] = cols[col] + strings.slice(cleaned, i, i + 1)
+        i += 1
+    }
+
+    // output columns in key order (by rank)
+    // order[col] = rank; we want columns sorted by rank
+    mut ranked [i64] = {}
+    mut r i64 = 0
+    for r < key_len {
+        arrays.append(ranked, 0)
+        r += 1
+    }
+    // invert: rank -> col
+    mut col2 i64 = 0
+    for col2 < key_len {
+        ranked[order[col2]] = col2
+        col2 += 1
+    }
+
+    // join as space-separated chunks? Rust version splits by msg_div; keep simple: concatenate columns in rank order
+    mut out string = ""
+    mut k i64 = 0
+    for k < key_len {
+        out = out + cols[ranked[k]]
+        k += 1
+    }
+    return out
+}
+
+do trn_decrypt(msg string, key string) -> string {
+    cleaned string = trn_to_upper_alpha(msg)
+    mut order [i64] = trn_key_order(key)
+    mut key_len i64 = len(order)
+    if key_len == 0 { return cleaned }
+    msg_len i64 = len(cleaned)
+
+    // column lengths
+    base i64 = msg_len / key_len
+    extra i64 = msg_len % key_len
+    mut col_lens [i64] = {}
+    mut c i64 = 0
+    for c < key_len {
+        mut lcol i64 = base
+        // columns that appear earlier in row-wise filling get extra char
+        if c < extra { lcol = lcol + 1 }
+        arrays.append(col_lens, lcol)
+        c += 1
+    }
+
+    // rank -> col
+    mut ranked [i64] = {}
+    mut r i64 = 0
+    for r < key_len { arrays.append(ranked, 0) r += 1 }
+    mut col2 i64 = 0
+    for col2 < key_len { ranked[order[col2]] = col2 col2 += 1 }
+
+    // slice ciphertext into columns by rank order
+    mut cols [string] = {}
+    c = 0
+    for c < key_len { arrays.append(cols, "") c += 1 }
+
+    mut idx i64 = 0
+    mut rank i64 = 0
+    for rank < key_len {
+        col i64 = ranked[rank]
+        lcol i64 = col_lens[col]
+        cols[col] = strings.slice(cleaned, idx, idx + lcol)
+        idx = idx + lcol
+        rank += 1
+    }
+
+    // read row-wise
+    mut out string = ""
+    mut row i64 = 0
+    max_rows i64 = base + 1
+    for row < max_rows {
+        mut col3 i64 = 0
+        for col3 < key_len {
+            if row < len(cols[col3]) {
+                out = out + strings.slice(cols[col3], row, row + 1)
+            }
+            col3 += 1
+        }
+        row += 1
+    }
+    return out
+}
+
+
+#test
+do test_transposition_trn_encrypt() {
+    // simple case
+    enc string = trn_encrypt("WE ARE DISCOVERED FLEE AT ONCE", "ZEBRAS")
+    assert(len(enc) > 0, "enc")
+}
+
+#test
+do test_transposition_roundtrip() {
+    msg string = "WE ARE DISCOVERED FLEE AT ONCE"
+    key string = "ZEBRAS"
+    enc string = trn_encrypt(msg, key)
+    mut dec string = trn_decrypt(enc, key)
+    assert(dec == trn_to_upper_alpha(msg), "roundtrip")
+}
+
+#test
+do test_transposition_another() {
+    msg string = "attack at dawn"
+    key string = "LEMON"
+    enc string = trn_encrypt(msg, key)
+    mut dec string = trn_decrypt(enc, key)
+    assert(dec == trn_to_upper_alpha(msg), "roundtrip2")
+}

@@ -1,0 +1,52 @@
+// ROT13 cipher.
+// Uppercases the input and rotates A-Z by 13 places.
+
+import @strings
+
+do rot13(text string) -> string {
+    upper string = strings.to_upper(text)
+    abc string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    mut result string = ""
+    mut i i64 = 0
+    n i64 = len(upper)
+
+    for i < n {
+        c string = strings.slice(upper, i, i + 1)
+        mut idx i64 = 0
+        mut found bool = false
+        for idx < 26 {
+            if strings.slice(abc, idx, idx + 1) == c {
+                nidx i64 = (idx + 13) % 26
+                result = result + strings.slice(abc, nidx, nidx + 1)
+                found = true
+                break
+            }
+            idx += 1
+        }
+        if !found {
+            result = result + c
+        }
+        i += 1
+    }
+    return result
+}
+
+#test
+do test_single_letter() {
+    assert(rot13("A") == "N", "single")
+}
+
+#test
+do test_bunch_of_letters() {
+    assert(rot13("ABC") == "NOP", "bunch")
+}
+
+#test
+do test_non_ascii() {
+    assert(rot13("😀AB") == "😀NO", "non ascii")
+}
+
+#test
+do test_twice() {
+    assert(rot13(rot13("ABCD")) == "ABCD", "twice")
+}

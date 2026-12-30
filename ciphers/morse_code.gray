@@ -1,0 +1,233 @@
+// Morse code encoder/decoder.
+
+import @strings
+import @arrays
+
+do morse_encode_char(c string) -> string {
+    switch c {
+    case "A" { return ".-" }
+    case "B" { return "-..." }
+    case "C" { return "-.-." }
+    case "D" { return "-.." }
+    case "E" { return "." }
+    case "F" { return "..-." }
+    case "G" { return "--." }
+    case "H" { return "...." }
+    case "I" { return ".." }
+    case "J" { return ".---" }
+    case "K" { return "-.-" }
+    case "L" { return ".-.." }
+    case "M" { return "--" }
+    case "N" { return "-." }
+    case "O" { return "---" }
+    case "P" { return ".--." }
+    case "Q" { return "--.-" }
+    case "R" { return ".-." }
+    case "S" { return "..." }
+    case "T" { return "-" }
+    case "U" { return "..-" }
+    case "V" { return "...-" }
+    case "W" { return ".--" }
+    case "X" { return "-..-" }
+    case "Y" { return "-.--" }
+    case "Z" { return "--.." }
+    case "1" { return ".----" }
+    case "2" { return "..---" }
+    case "3" { return "...--" }
+    case "4" { return "....-" }
+    case "5" { return "....." }
+    case "6" { return "-...." }
+    case "7" { return "--..." }
+    case "8" { return "---.." }
+    case "9" { return "----." }
+    case "0" { return "-----" }
+    case "&" { return ".-..." }
+    case "@" { return ".--.-." }
+    case ":" { return "---..." }
+    case "," { return "--..--" }
+    case "." { return ".-.-.-" }
+    case "'" { return ".----." }
+    case "\"" { return ".-..-." }
+    case "?" { return "..--.." }
+    case "/" { return "-..-." }
+    case "=" { return "-...-" }
+    case "+" { return ".-.-." }
+    case "-" { return "-....-" }
+    case "(" { return "-.--." }
+    case ")" { return "-.--.-" }
+    case " " { return "/" }
+    case "!" { return "-.-.--" }
+    default { return "........" }
+    }
+}
+
+do encode(message string) -> string {
+    upper string = strings.to_upper(message)
+    mut result string = ""
+    mut i i64 = 0
+    n i64 = len(upper)
+    for i < n {
+        c string = strings.slice(upper, i, i + 1)
+        if i > 0 { result = result + " " }
+        result = result + morse_encode_char(c)
+        i += 1
+    }
+    return result
+}
+
+do morse_decode_token(token string) -> string {
+    if token == ".-" { return "A" }
+    if token == "-..." { return "B" }
+    if token == "-.-." { return "C" }
+    if token == "-.." { return "D" }
+    if token == "." { return "E" }
+    if token == "..-." { return "F" }
+    if token == "--." { return "G" }
+    if token == "...." { return "H" }
+    if token == ".." { return "I" }
+    if token == ".---" { return "J" }
+    if token == "-.-" { return "K" }
+    if token == ".-.." { return "L" }
+    if token == "--" { return "M" }
+    if token == "-." { return "N" }
+    if token == "---" { return "O" }
+    if token == ".--." { return "P" }
+    if token == "--.-" { return "Q" }
+    if token == ".-." { return "R" }
+    if token == "..." { return "S" }
+    if token == "-" { return "T" }
+    if token == "..-" { return "U" }
+    if token == "...-" { return "V" }
+    if token == ".--" { return "W" }
+    if token == "-..-" { return "X" }
+    if token == "-.--" { return "Y" }
+    if token == "--.." { return "Z" }
+    if token == ".----" { return "1" }
+    if token == "..---" { return "2" }
+    if token == "...--" { return "3" }
+    if token == "....-" { return "4" }
+    if token == "....." { return "5" }
+    if token == "-...." { return "6" }
+    if token == "--..." { return "7" }
+    if token == "---.." { return "8" }
+    if token == "----." { return "9" }
+    if token == "-----" { return "0" }
+    if token == ".-..." { return "&" }
+    if token == ".--.-." { return "@" }
+    if token == "---..." { return ":" }
+    if token == "--..--" { return "," }
+    if token == ".-.-.-" { return "." }
+    if token == ".----." { return "'" }
+    if token == ".-..-." { return "\"" }
+    if token == "..--.." { return "?" }
+    if token == "-..-." { return "/" }
+    if token == "-...-" { return "=" }
+    if token == ".-.-." { return "+" }
+    if token == "-....-" { return "-" }
+    if token == "-.--." { return "(" }
+    if token == "-.--.-" { return ")" }
+    if token == "/" { return " " }
+    if token == "-.-.--" { return "!" }
+    if token == " " { return " " }
+    if token == "" { return "" }
+    return "_"
+}
+
+do is_valid_morse_char(c string) -> bool {
+    return c == "." || c == "-" || c == " " || c == "/"
+}
+
+do check_all_parts(s string) -> bool {
+    mut i i64 = 0
+    for i < len(s) {
+        c string = strings.slice(s, i, i + 1)
+        if !is_valid_morse_char(c) { return false }
+        i += 1
+    }
+    return true
+}
+
+do split_by_char(s string, sep string) -> [string] {
+    mut parts [string] = {}
+    mut cur string = ""
+    mut i i64 = 0
+    for i < len(s) {
+        mut c string = strings.slice(s, i, i + 1)
+        if c == sep {
+            arrays.append(parts, cur)
+            cur = ""
+        } otherwise {
+            cur = cur + c
+        }
+        i += 1
+    }
+    arrays.append(parts, cur)
+    return parts
+}
+
+do decode_part(part string) -> string {
+    tokens [string] = split_by_char(part, " ")
+    mut out string = ""
+    mut i i64 = 0
+    for i < len(tokens) {
+        out = out + morse_decode_token(tokens[i])
+        i += 1
+    }
+    return out
+}
+
+do decode(s string) -> (string, bool) {
+    if !check_all_parts(s) { return "", false }
+    parts [string] = split_by_char(s, "/")
+    mut out string = ""
+    mut i i64 = 0
+    for i < len(parts) {
+        if i > 0 { out = out + " " }
+        out = out + decode_part(parts[i])
+        i += 1
+    }
+    return out, true
+}
+
+#test
+do test_encrypt_only_letters() {
+    message string = "Hello Morse"
+    mut cipher string = encode(message)
+    assert(cipher == ".... . .-.. .-.. --- / -- --- .-. ... .", "encode")
+}
+
+#test
+do test_encrypt_letters_and_special_characters() {
+    message string = "What's a great day!"
+    mut cipher string = encode(message)
+    assert(cipher == ".-- .... .- - .----. ... / .- / --. .-. . .- - / -.. .- -.-- -.-.--", "encode2")
+}
+
+#test
+do test_encrypt_message_with_unsupported_character() {
+    message string = "Error?? {}"
+    mut cipher string = encode(message)
+    assert(cipher == ". .-. .-. --- .-. ..--.. ..--.. / ........ ........", "unsupported")
+}
+
+#test
+do test_decrypt_valid_morsecode_with_spaces() {
+    expected string = strings.to_upper("Hello Morse! How's it goin, \"eh\"?")
+    enc string = encode(expected)
+    mut result, ok = decode(enc)
+    assert(ok && result == expected, "roundtrip")
+}
+
+#test
+do test_decrypt_valid_character_set_invalid_morsecode() {
+    enc string = ".-.-.--.-.-. --------. ..---.-.-. .-.-.--.-.-. / .-.-.--.-.-."
+    mut result, ok = decode(enc)
+    assert(ok && result == "____ _", "invalid morse")
+}
+
+#test
+do test_decrypt_invalid_morsecode_with_spaces() {
+    enc string = "1... . .-.. .-.. --- / -- --- .-. ... ."
+    mut _, ok = decode(enc)
+    assert(!ok, "invalid chars")
+}

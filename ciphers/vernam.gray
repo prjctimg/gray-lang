@@ -1,0 +1,156 @@
+// Vernam cipher.
+// C = (P + K) mod 26, P = (C - K) mod 26 over A-Z.
+
+import @strings
+import @arrays
+
+do char_index(c string) -> i64 {
+    upper string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    mut i i64 = 0
+    for i < 26 {
+        if strings.slice(upper, i, i + 1) == c { return i }
+        i += 1
+    }
+    return -1
+}
+
+do vernam_encrypt(plaintext string, key string) -> (string, bool) {
+    if len(key) == 0 { return "", false }
+    pt string = strings.to_upper(plaintext)
+    k string = strings.to_upper(key)
+
+    mut kvals [i64] = {}
+    mut i i64 = 0
+    for i < len(k) {
+        idx i64 = char_index(strings.slice(k, i, i + 1))
+        if idx >= 0 {
+            arrays.append(kvals, idx)
+        }
+        i += 1
+    }
+    if len(kvals) == 0 { return "", false }
+
+    mut result string = ""
+    mut ki i64 = 0
+    i = 0
+    for i < len(pt) {
+        p i64 = char_index(strings.slice(pt, i, i + 1))
+        if p >= 0 {
+            kv i64 = kvals[ki % len(kvals)]
+            enc i64 = (p + kv) % 26
+            result = result + strings.slice("ABCDEFGHIJKLMNOPQRSTUVWXYZ", enc, enc + 1)
+            ki += 1
+        }
+        i += 1
+    }
+    return result, true
+}
+
+do vernam_decrypt(ciphertext string, key string) -> (string, bool) {
+    if len(key) == 0 { return "", false }
+    ct string = strings.to_upper(ciphertext)
+    k string = strings.to_upper(key)
+
+    mut kvals [i64] = {}
+    mut i i64 = 0
+    for i < len(k) {
+        idx i64 = char_index(strings.slice(k, i, i + 1))
+        if idx >= 0 {
+            arrays.append(kvals, idx)
+        }
+        i += 1
+    }
+    if len(kvals) == 0 { return "", false }
+
+    mut result string = ""
+    mut ki i64 = 0
+    i = 0
+    for i < len(ct) {
+        c i64 = char_index(strings.slice(ct, i, i + 1))
+        if c >= 0 {
+            kv i64 = kvals[ki % len(kvals)]
+            dec i64 = (c + 26 - kv) % 26
+            result = result + strings.slice("ABCDEFGHIJKLMNOPQRSTUVWXYZ", dec, dec + 1)
+            ki += 1
+        }
+        i += 1
+    }
+    return result, true
+}
+
+#test
+do test_encrypt_basic() {
+    mut r, ok = vernam_encrypt("HELLO", "KEY")
+    assert(ok && r == "RIJVS", "enc")
+}
+
+#test
+do test_decrypt_basic() {
+    mut r, ok = vernam_decrypt("RIJVS", "KEY")
+    assert(ok && r == "HELLO", "dec")
+}
+
+#test
+do test_roundtrip() {
+    plain string = "HELLO"
+    key string = "KEY"
+    mut enc, ok1 = vernam_encrypt(plain, key)
+    mut dec, ok2 = vernam_decrypt(enc, key)
+    assert(ok1 && ok2 && dec == plain, "roundtrip")
+}
+
+#test
+do test_long_roundtrip() {
+    plain string = "THEQUICKBROWNFOXJUMPSOVERTHELAZYDOG"
+    key string = "SECRET"
+    mut enc, ok1 = vernam_encrypt(plain, key)
+    mut dec, ok2 = vernam_decrypt(enc, key)
+    assert(ok1 && ok2 && dec == plain, "long")
+}
+
+#test
+do test_case_and_filtering() {
+    mut r1, ok1 = vernam_encrypt("hello", "key")
+    assert(ok1 && r1 == "RIJVS", "lower")
+    mut r2, ok2 = vernam_decrypt("rijvs", "key")
+    assert(ok2 && r2 == "HELLO", "lower dec")
+    mut r3, ok3 = vernam_encrypt("HeLLo", "KeY")
+    assert(ok3 && r3 == "RIJVS", "mixed")
+    mut r4, ok4 = vernam_decrypt("RiJvS", "kEy")
+    assert(ok4 && r4 == "HELLO", "mixed dec")
+}
+
+#test
+do test_wrap_and_edges() {
+    mut r1, ok1 = vernam_encrypt("A", "B")
+    assert(ok1 && r1 == "B", "single")
+    mut r2, ok2 = vernam_decrypt("B", "B")
+    assert(ok2 && r2 == "A", "single dec")
+    mut r3, ok3 = vernam_encrypt("AAAA", "BC")
+    assert(ok3 && r3 == "BCBC", "wrap key")
+    mut r4, ok4 = vernam_encrypt("Z", "B")
+    assert(ok4 && r4 == "A", "boundary")
+    mut r5, ok5 = vernam_decrypt("A", "B")
+    assert(ok5 && r5 == "Z", "boundary dec")
+}
+
+#test
+do test_filter_non_letters() {
+    mut enc1, ok1 = vernam_encrypt("HELLO 123 WORLD", "KEY")
+    mut enc2, ok2 = vernam_encrypt("HELLOWORLD", "KEY")
+    assert(ok1 && ok2 && enc1 == enc2, "filter")
+    mut r3, ok3 = vernam_encrypt("", "KEY")
+    assert(ok3 && r3 == "", "empty")
+    mut r4, ok4 = vernam_encrypt("12345", "KEY")
+    assert(ok4 && r4 == "", "nums only")
+}
+
+#test
+do test_bad_key() {
+    mut _, ok1 = vernam_encrypt("HELLO", "")
+    assert(!ok1, "empty key")
+    mut _, ok2 = vernam_decrypt("HELLO", "")
+    assert(!ok2, "empty key dec")
+    mut _, ok3 = vernam_encrypt("HELLO", "12345")
+    assert(!ok3, "numeric key")
+}

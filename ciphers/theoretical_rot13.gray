@@ -1,0 +1,50 @@
+// Theoretical ROT13: rotates only lowercase ASCII letters.
+
+import @strings
+
+do theoretical_rot13(text string) -> string {
+    abc string = "abcdefghijklmnopqrstuvwxyz"
+    mut result string = ""
+    mut i i64 = 0
+    n i64 = len(text)
+
+    for i < n {
+        c string = strings.slice(text, i, i + 1)
+        mut idx i64 = 0
+        mut found bool = false
+        for idx < 26 {
+            if strings.slice(abc, idx, idx + 1) == c {
+                nidx i64 = (idx + 13) % 26
+                result = result + strings.slice(abc, nidx, nidx + 1)
+                found = true
+                break
+            }
+            idx += 1
+        }
+        if !found {
+            result = result + c
+        }
+        i += 1
+    }
+    return result
+}
+
+#test
+do test_single_letter() {
+    assert(theoretical_rot13("a") == "n", "single")
+}
+
+#test
+do test_bunch_of_letters() {
+    assert(theoretical_rot13("abc bc") == "nop op", "bunch")
+}
+
+#test
+do test_non_ascii() {
+    assert(theoretical_rot13("😀no") == "😀ab", "non ascii")
+}
+
+#test
+do test_twice() {
+    assert(theoretical_rot13(theoretical_rot13("abcd")) == "abcd", "twice")
+}

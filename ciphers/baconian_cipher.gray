@@ -1,0 +1,75 @@
+// Baconian cipher.
+// Encodes letters as 5-char A/B tokens.
+
+import @strings
+
+do baconian_encode(message string) -> string {
+    alphabet string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    codes [string] = {"AAAAA", "AAAAB", "AAABA", "AAABB", "AABAA", "AABAB", "AABBA", "AABBB", "ABAAA", "ABAAB", "ABABA", "ABABB", "ABBAA", "ABBAB", "ABBBA", "ABBBB", "BAAAA", "BAAAB", "BAABA", "BAABB", "BABAA", "BABAB", "BABBA", "BABBB"}
+    upper string = strings.to_upper(message)
+    mut result string = ""
+    mut i i64 = 0
+    n i64 = len(upper)
+
+    for i < n {
+        c string = strings.slice(upper, i, i + 1)
+        mut j i64 = 0
+        mut found bool = false
+        for j < 26 {
+            if strings.slice(alphabet, j, j + 1) == c {
+                result = result + codes[j]
+                found = true
+                break
+            }
+            j += 1
+        }
+        if !found {
+            result = result + c
+        }
+        i += 1
+    }
+    return result
+}
+
+do baconian_decode(encoded string) -> string {
+    alphabet string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    mut codes [string] = {"AAAAA", "AAAAB", "AAABA", "AAABB", "AABAA", "AABAB", "AABBA", "AABBB", "ABAAA", "ABAAB", "ABABA", "ABABB", "ABBAA", "ABBAB", "ABBBA", "ABBBB", "BAAAA", "BAAAB", "BAABA", "BAABB", "BABAA", "BABAB", "BABBA", "BABBB"}
+    mut result string = ""
+    mut i i64 = 0
+    n i64 = len(encoded)
+
+    for i < n {
+        mut end i64 = i + 5
+        if end > n { end = n }
+        chunk string = strings.slice(encoded, i, end)
+        mut j i64 = 0
+        mut found bool = false
+        for j < 24 {
+            if codes[j] == chunk {
+                result = result + strings.slice(alphabet, j, j + 1)
+                found = true
+                break
+            }
+            j += 1
+        }
+        if !found {
+            result = result + " "
+        }
+        i += 5
+    }
+    return result
+}
+
+#test
+do test_baconian_encoding() {
+    message string = "HELLO"
+    mut encoded string = baconian_encode(message)
+    assert(encoded == "AABBBAABAAABABBABABBABBBA", "encode")
+}
+
+#test
+do test_baconian_decoding() {
+    message string = "AABBBAABAAABABBABABBABBBA"
+    mut decoded string = baconian_decode(message)
+    assert(decoded == "HELLO", "decode")
+}

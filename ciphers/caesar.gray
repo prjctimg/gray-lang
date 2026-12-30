@@ -1,0 +1,97 @@
+// Caesar cipher.
+// Shifts ASCII letters by a rotation in [0, 25].
+
+import @strings
+
+do caesar(text string, rotation i64) -> (string, bool) {
+    if rotation < 0 || rotation > 25 {
+        return "", false
+    }
+
+    upper string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    lower string = "abcdefghijklmnopqrstuvwxyz"
+    mut result string = ""
+    mut i i64 = 0
+    n i64 = len(text)
+
+    for i < n {
+        c string = strings.slice(text, i, i + 1)
+        mut j i64 = 0
+        mut found bool = false
+        for j < 26 {
+            if strings.slice(upper, j, j + 1) == c {
+                nj i64 = (j + rotation) % 26
+                result = result + strings.slice(upper, nj, nj + 1)
+                found = true
+                break
+            }
+            if strings.slice(lower, j, j + 1) == c {
+                nj2 i64 = (j + rotation) % 26
+                result = result + strings.slice(lower, nj2, nj2 + 1)
+                found = true
+                break
+            }
+            j += 1
+        }
+        if !found {
+            result = result + c
+        }
+        i += 1
+    }
+
+    return result, true
+}
+
+#test
+do test_empty_text() {
+    mut r, ok = caesar("", 13)
+    assert(ok && r == "", "empty")
+}
+
+#test
+do test_rot_13() {
+    mut r, ok = caesar("rust", 13)
+    assert(ok && r == "ehfg", "rot13")
+}
+
+#test
+do test_unicode() {
+    mut r, ok = caesar("attack at dawn 攻", 5)
+    assert(ok && r == "fyyfhp fy ifbs 攻", "unicode")
+}
+
+#test
+do test_happy_cases() {
+    mut r1, ok1 = caesar("Hello, World!", 3)
+    assert(ok1 && r1 == "Khoor, Zruog!", "r3")
+    mut r2, ok2 = caesar("Hello, World!", 0)
+    assert(ok2 && r2 == "Hello, World!", "r0")
+    mut r3, ok3 = caesar("Hello, World!", 25)
+    assert(ok3 && r3 == "Gdkkn, Vnqkc!", "r25")
+    mut r4, ok4 = caesar("The quick brown fox jumps over the lazy dog.", 5)
+    assert(ok4 && r4 == "Ymj vznhp gwtbs ktc ozrux tajw ymj qfed itl.", "long")
+    mut r5, ok5 = caesar("12345!@#$%", 3)
+    assert(ok5 && r5 == "12345!@#$%", "non alpha")
+    mut r6, ok6 = caesar("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 1)
+    assert(ok6 && r6 == "BCDEFGHIJKLMNOPQRSTUVWXYZA", "upper")
+    mut r7, ok7 = caesar("HeLlO WoRlD", 7)
+    assert(ok7 && r7 == "OlSsV DvYsK", "mixed")
+    mut r8, ok8 = caesar("Hello, World!", 13)
+    assert(ok8 && r8 == "Uryyb, Jbeyq!", "r13")
+    mut r9, ok9 = caesar("Hello!@#$%^&*()_+World", 4)
+    assert(ok9 && r9 == "Lipps!@#$%^&*()_+Asvph", "special")
+    mut r10, ok10 = caesar("Abcd1234XYZ", 10)
+    assert(ok10 && r10 == "Klmn1234HIJ", "nums")
+}
+
+#test
+do test_errors() {
+    mut _, ok1 = caesar("Hello, World!", 0 - 5)
+    assert(!ok1, "neg")
+    mut _, ok2 = caesar("", 0 - 1)
+    assert(!ok2, "empty neg")
+    mut _, ok3 = caesar("", 27)
+    assert(!ok3, "empty big")
+    mut _, ok4 = caesar("Large rotation", 139)
+    assert(!ok4, "big")
+}

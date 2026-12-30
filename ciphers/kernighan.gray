@@ -1,0 +1,22 @@
+// Kernighan's bit count.
+// Counts set bits by repeatedly clearing the lowest set bit.
+
+do kernighan(n i64) -> i64 {
+    mut count i64 = 0
+    mut x i64 = n
+    for x > 0 {
+        x = x bit_and (x - 1)
+        count += 1
+    }
+    return count
+}
+
+#test
+do test_count_set_bits() {
+    // 0b1011 = 11
+    assert(kernighan(11) == 3, "3 bits")
+    // 0b10000000 = 128
+    assert(kernighan(128) == 1, "1 bit")
+    // 0xFFFFFFFD = 4294967293 (31 bits set in 32-bit)
+    assert(kernighan(4294967293) == 31, "31 bits")
+}

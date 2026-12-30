@@ -1,0 +1,225 @@
+// Base32 encoding/decoding (RFC 4648 alphabet).
+
+import @strings
+import @arrays
+
+do b32_charset() -> string {
+    return "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+}
+
+do b32_val(c string) -> i64 {
+    alphabet string = b32_charset()
+    mut i i64 = 0
+    for i < 32 {
+        if strings.slice(alphabet, i, i + 1) == c { return i }
+        i += 1
+    }
+    return -1
+}
+
+do u8_to_bin8(v i64) -> string {
+    mut out string = ""
+    mut i i64 = 7
+    for i >= 0 {
+        mut bit i64 = (v / pow2(i)) % 2
+        if bit == 1 { out = out + "1" } otherwise { out = out + "0" }
+        i -= 1
+    }
+    return out
+}
+
+do pow2(n i64) -> i64 {
+    mut r i64 = 1
+    mut i i64 = 0
+    for i < n { r = r * 2 i += 1 }
+    return r
+}
+
+do bin_to_i64(s string) -> i64 {
+    mut v i64 = 0
+    mut i i64 = 0
+    for i < len(s) {
+        v = v * 2
+        if strings.slice(s, i, i + 1) == "1" { v = v + 1 }
+        i += 1
+    }
+    return v
+}
+
+do i64_to_bin5(v i64) -> string {
+    mut out string = ""
+    mut i i64 = 4
+    for i >= 0 {
+        mut bit i64 = (v / pow2(i)) % 2
+        if bit == 1 { out = out + "1" } otherwise { out = out + "0" }
+        i -= 1
+    }
+    return out
+}
+
+do base32_encode(data [u8]) -> [u8] {
+    mut out [u8] = {}
+    if len(data) == 0 { return out }
+
+    mut bits string = ""
+    mut i i64 = 0
+    for i < len(data) {
+        bits = bits + u8_to_bin8(cast(data[i], i64))
+        i += 1
+    }
+    for len(bits) % 5 != 0 {
+        bits = bits + "0"
+    }
+
+    alphabet string = b32_charset()
+    i = 0
+    for i < len(bits) {
+        chunk string = strings.slice(bits, i, i + 5)
+        idx i64 = bin_to_i64(chunk)
+        ch string = strings.slice(alphabet, idx, idx + 1)
+        // convert ASCII char to byte
+        arrays.append(out, ascii_code(ch))
+        i += 5
+    }
+
+    for len(out) % 8 != 0 {
+        arrays.append(out, cast(61, u8)) // '='
+    }
+    return out
+}
+
+do ascii_code(c string) -> u8 {
+    table string = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+    mut i i64 = 0
+    for i < len(table) {
+        if strings.slice(table, i, i + 1) == c { return cast(32 + i, u8) }
+        i += 1
+    }
+    if c == "=" { return cast(61, u8) }
+    return cast(0, u8)
+}
+
+do code_to_string(b u8) -> string {
+    mut v i64 = cast(b, i64)
+    if v == 61 { return "=" }
+    table string = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+    mut idx i64 = v - 32
+    if idx >= 0 && idx < len(table) {
+        return strings.slice(table, idx, idx + 1)
+    }
+    return ""
+}
+
+do base32_decode(data [u8]) -> ([u8], bool) {
+    mut out [u8] = {}
+    if len(data) == 0 { return out, true }
+
+    // strip padding
+    mut stripped string = ""
+    mut i i64 = 0
+    for i < len(data) {
+        mut c string = code_to_string(data[i])
+        if c == "=" { break }
+        stripped = stripped + c
+        i += 1
+    }
+
+    mut bits string = ""
+    i = 0
+    for i < len(stripped) {
+        c string = strings.slice(stripped, i, i + 1)
+        idx i64 = b32_val(c)
+        if idx < 0 { return {}, false }
+        bits = bits + i64_to_bin5(idx)
+        i += 1
+    }
+
+    i = 0
+    for i + 8 <= len(bits) {
+        arrays.append(out, cast(bin_to_i64(strings.slice(bits, i, i + 8)), u8))
+        i += 8
+    }
+    return out, true
+}
+
+do bytes_eq32(a [u8], b [u8]) -> bool {
+    if len(a) != len(b) { return false }
+    mut i i64 = 0
+    for i < len(a) { if a[i] != b[i] { return false } i += 1 }
+    return true
+}
+
+do ascii_bytes32(s string) -> [u8] {
+    mut out [u8] = {}
+    mut i i64 = 0
+    for i < len(s) {
+        arrays.append(out, ascii_code(strings.slice(s, i, i + 1)))
+        i += 1
+    }
+    return out
+}
+
+#test
+do test_encode_hello_world() {
+    assert(bytes_eq32(base32_encode(ascii_bytes32("Hello World!")), ascii_bytes32("JBSWY3DPEBLW64TMMQQQ====")), "enc")
+}
+
+#test
+do test_encode_numbers() {
+    assert(bytes_eq32(base32_encode(ascii_bytes32("123456")), ascii_bytes32("GEZDGNBVGY======")), "enc")
+}
+
+#test
+do test_encode_long_string() {
+    assert(bytes_eq32(base32_encode(ascii_bytes32("some long complex string")), ascii_bytes32("ONXW2ZJANRXW4ZZAMNXW24DMMV4CA43UOJUW4ZY=")), "enc")
+}
+
+#test
+do test_encode_empty() {
+    empty [u8] = {}
+    assert(bytes_eq32(base32_encode(empty), empty), "empty")
+}
+
+#test
+do test_decode_hello_world() {
+    mut dec, ok = base32_decode(ascii_bytes32("JBSWY3DPEBLW64TMMQQQ===="))
+    assert(ok && bytes_eq32(dec, ascii_bytes32("Hello World!")), "dec")
+}
+
+#test
+do test_decode_numbers() {
+    mut dec, ok = base32_decode(ascii_bytes32("GEZDGNBVGY======"))
+    assert(ok && bytes_eq32(dec, ascii_bytes32("123456")), "dec")
+}
+
+#test
+do test_decode_empty() {
+    empty [u8] = {}
+    mut dec, ok = base32_decode(empty)
+    assert(ok && bytes_eq32(dec, empty), "empty")
+}
+
+#test
+do test_decode_without_padding() {
+    mut dec, ok = base32_decode(ascii_bytes32("JBSWY3DPEBLW64TMMQQQ"))
+    assert(ok && bytes_eq32(dec, ascii_bytes32("Hello World!")), "nopad")
+}
+
+#test
+do test_decode_invalid_character() {
+    mut _, ok = base32_decode(ascii_bytes32("INVALID!@#$"))
+    assert(!ok, "invalid")
+}
+
+#test
+do test_roundtrip() {
+    cases [string] = {"Hello", "a", "ab", "abc", "abcd", "abcde"}
+    mut i i64 = 0
+    for i < len(cases) {
+        b [u8] = ascii_bytes32(cases[i])
+        enc [u8] = base32_encode(b)
+        mut dec, ok = base32_decode(enc)
+        assert(ok && bytes_eq32(dec, b), "rt")
+        i += 1
+    }
+}

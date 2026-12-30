@@ -1,0 +1,89 @@
+// Rail fence cipher.
+// Writes text in a zigzag across rails, then reads rows.
+
+import @strings
+import @arrays
+
+do rail_index(step i64, key i64) -> i64 {
+    mut cycle i64 = (key - 1) * 2
+    if cycle == 0 { return 0 }
+    m i64 = step % cycle
+    if m < key { return m }
+    return cycle - m
+}
+
+do rail_fence_encrypt(plain_text string, key i64) -> string {
+    if key <= 1 { return plain_text }
+    mut rails [string] = {}
+    mut r i64 = 0
+    for r < key {
+        arrays.append(rails, "")
+        r += 1
+    }
+
+    mut i i64 = 0
+    n i64 = len(plain_text)
+    for i < n {
+        c string = strings.slice(plain_text, i, i + 1)
+        row i64 = rail_index(i, key)
+        rails[row] = rails[row] + c
+        i += 1
+    }
+
+    mut out string = ""
+    r = 0
+    for r < key {
+        out = out + rails[r]
+        r += 1
+    }
+    return out
+}
+
+do rail_fence_decrypt(cipher string, key i64) -> string {
+    if key <= 1 { return cipher }
+    n i64 = len(cipher)
+    // count chars per rail
+    mut counts [i64] = {}
+    mut r i64 = 0
+    for r < key { arrays.append(counts, 0) r += 1 }
+    mut i i64 = 0
+    for i < n {
+        row i64 = rail_index(i, key)
+        counts[row] = counts[row] + 1
+        i += 1
+    }
+
+    // slice cipher into rails
+    mut rails [string] = {}
+    mut pos i64 = 0
+    r = 0
+    for r < key {
+        end i64 = pos + counts[r]
+        arrays.append(rails, strings.slice(cipher, pos, end))
+        pos = end
+        r += 1
+    }
+
+    // read off in zigzag order
+    mut idxs [i64] = {}
+    r = 0
+    for r < key { arrays.append(idxs, 0) r += 1 }
+    mut out string = ""
+    i = 0
+    for i < n {
+        row2 i64 = rail_index(i, key)
+        j i64 = idxs[row2]
+        out = out + strings.slice(rails[row2], j, j + 1)
+        idxs[row2] = j + 1
+        i += 1
+    }
+    return out
+}
+
+#test
+do test_rails_basic() {
+    assert(rail_fence_encrypt("attack at once", 2) == "atc toctaka ne", "enc2")
+    assert(rail_fence_decrypt("atc toctaka ne", 2) == "attack at once", "dec2")
+    assert(rail_fence_encrypt("rust is cool", 3) == "r cuti olsso", "enc3")
+    assert(rail_fence_decrypt("r cuti olsso", 3) == "rust is cool", "dec3")
+}

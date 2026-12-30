@@ -1,0 +1,160 @@
+// Polybius square cipher.
+// Encodes letters as row/column pairs (I/J share 24).
+
+import @strings
+
+do polybius_encode_char(c string) -> string {
+    switch c {
+    case "a", "A" { return "11" }
+    case "b", "B" { return "12" }
+    case "c", "C" { return "13" }
+    case "d", "D" { return "14" }
+    case "e", "E" { return "15" }
+    case "f", "F" { return "21" }
+    case "g", "G" { return "22" }
+    case "h", "H" { return "23" }
+    case "i", "I", "j", "J" { return "24" }
+    case "k", "K" { return "25" }
+    case "l", "L" { return "31" }
+    case "m", "M" { return "32" }
+    case "n", "N" { return "33" }
+    case "o", "O" { return "34" }
+    case "p", "P" { return "35" }
+    case "q", "Q" { return "41" }
+    case "r", "R" { return "42" }
+    case "s", "S" { return "43" }
+    case "t", "T" { return "44" }
+    case "u", "U" { return "45" }
+    case "v", "V" { return "51" }
+    case "w", "W" { return "52" }
+    case "x", "X" { return "53" }
+    case "y", "Y" { return "54" }
+    case "z", "Z" { return "55" }
+    default { return "" }
+    }
+}
+
+do encode_ascii(text string) -> string {
+    mut result string = ""
+    mut i i64 = 0
+    n i64 = len(text)
+    for i < n {
+        c string = strings.slice(text, i, i + 1)
+        result = result + polybius_encode_char(c)
+        i += 1
+    }
+    return result
+}
+
+do is_space(c string) -> bool {
+    return c == " " || c == "\n" || c == "\t" || c == "\r"
+}
+
+do pair_to_letter(pair string) -> string {
+    if pair == "11" { return "A" }
+    if pair == "12" { return "B" }
+    if pair == "13" { return "C" }
+    if pair == "14" { return "D" }
+    if pair == "15" { return "E" }
+    if pair == "21" { return "F" }
+    if pair == "22" { return "G" }
+    if pair == "23" { return "H" }
+    if pair == "24" { return "I" }
+    if pair == "25" { return "K" }
+    if pair == "31" { return "L" }
+    if pair == "32" { return "M" }
+    if pair == "33" { return "N" }
+    if pair == "34" { return "O" }
+    if pair == "35" { return "P" }
+    if pair == "41" { return "Q" }
+    if pair == "42" { return "R" }
+    if pair == "43" { return "S" }
+    if pair == "44" { return "T" }
+    if pair == "45" { return "U" }
+    if pair == "51" { return "V" }
+    if pair == "52" { return "W" }
+    if pair == "53" { return "X" }
+    if pair == "54" { return "Y" }
+    if pair == "55" { return "Z" }
+    return ""
+}
+
+do decode_ascii(text string) -> string {
+    mut cleaned string = ""
+    mut i i64 = 0
+    n i64 = len(text)
+    for i < n {
+        c string = strings.slice(text, i, i + 1)
+        if !is_space(c) {
+            cleaned = cleaned + c
+        }
+        i += 1
+    }
+
+    mut result string = ""
+    mut j i64 = 0
+    m i64 = len(cleaned)
+    for j + 1 < m {
+        pair string = strings.slice(cleaned, j, j + 2)
+        letter string = pair_to_letter(pair)
+        if letter != "" {
+            result = result + letter
+        }
+        j += 2
+    }
+    // odd trailing char ignored (matches Rust behavior of producing no letter)
+    return result
+}
+
+#test
+do test_encode_empty() {
+    assert(encode_ascii("") == "", "empty")
+}
+
+#test
+do test_encode_valid_string() {
+    assert(encode_ascii("This is a test") == "4423244324431144154344", "encode")
+}
+
+#test
+do test_encode_emoji() {
+    assert(encode_ascii("🙂") == "", "emoji")
+}
+
+#test
+do test_decode_empty() {
+    assert(decode_ascii("") == "", "empty")
+}
+
+#test
+do test_decode_valid_string() {
+    assert(decode_ascii("44 23 24 43 24 43 11 44 15 43 44 ") == "THISISATEST", "decode")
+}
+
+#test
+do test_decode_emoji() {
+    assert(decode_ascii("🙂") == "", "emoji")
+}
+
+#test
+do test_decode_string_with_whitespace() {
+    assert(decode_ascii("44\n23\t\r24\r\n43   2443\n 11 \t 44\r \r15 \n43 44") == "THISISATEST", "ws")
+}
+
+#test
+do test_decode_unknown_string() {
+    assert(decode_ascii("94 63 64 83 64 48 77 00 05 47 48 ") == "", "unknown")
+}
+
+#test
+do test_decode_odd_length() {
+    assert(decode_ascii("11 22 33 4") == "AGN", "odd")
+}
+
+#test
+do test_encode_and_decode() {
+    s string = "Do you ever wonder why we're here?"
+    mut enc string = encode_ascii(s)
+    assert(enc == "1434543445155115425234331415425223545215421523154215", "enc")
+    assert(decode_ascii(enc) == "DOYOUEVERWONDERWHYWEREHERE", "dec")
+}

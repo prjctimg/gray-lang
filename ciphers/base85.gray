@@ -1,0 +1,169 @@
+// Base85 (Ascii85) encoding/decoding.
+// Encodes 4 bytes into 5 ASCII chars in range '!'..'u'. 'z' used for all-zero block.
+
+import @arrays
+import @strings
+
+do b85_char(v i64) -> string {
+    table string = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstu"
+    return strings.slice(table, v, v + 1)
+}
+
+do b85_val(c string) -> i64 {
+    table string = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstu"
+    mut i i64 = 0
+    for i < len(table) {
+        if strings.slice(table, i, i + 1) == c { return i }
+        i += 1
+    }
+    return -1
+}
+
+do base85_encode(data [u8]) -> string {
+    if len(data) == 0 { return "" }
+    mut out string = ""
+    mut i i64 = 0
+    n i64 = len(data)
+    for i < n {
+        mut chunk [i64] = {0, 0, 0, 0}
+        mut j i64 = 0
+        mut count i64 = 0
+        for j < 4 {
+            if i + j < n {
+                chunk[j] = cast(data[i + j], i64)
+                count += 1
+            } otherwise {
+                chunk[j] = 0
+            }
+            j += 1
+        }
+
+        mut value i64 = chunk[0] * 16777216 + chunk[1] * 65536 + chunk[2] * 256 + chunk[3]
+        if count == 4 && value == 0 {
+            out = out + "z"
+        } otherwise {
+            mut digits [i64] = {0, 0, 0, 0, 0}
+            mut k i64 = 4
+            for k >= 0 {
+                digits[k] = value % 85
+                value = value / 85
+                k -= 1
+            }
+            mut out_count i64 = 5
+            if count < 4 { out_count = count + 1 }
+            mut m i64 = 0
+            for m < out_count {
+                out = out + b85_char(digits[m])
+                m += 1
+            }
+        }
+        i += 4
+    }
+    return out
+}
+
+do base85_decode(data string) -> ([u8], bool) {
+    mut out [u8] = {}
+    if len(data) == 0 { return out, true }
+
+    mut i i64 = 0
+    n i64 = len(data)
+    for i < n {
+        mut c string = strings.slice(data, i, i + 1)
+        if c == "z" {
+            arrays.append(out, cast(0, u8))
+            arrays.append(out, cast(0, u8))
+            arrays.append(out, cast(0, u8))
+            arrays.append(out, cast(0, u8))
+            i += 1
+            continue
+        }
+
+        mut chunk [i64] = {84, 84, 84, 84, 84}
+        mut j i64 = 0
+        mut count i64 = 0
+        for j < 5 {
+            if i + j < n {
+                mut ch string = strings.slice(data, i + j, i + j + 1)
+                if ch == "z" { break }
+                v i64 = b85_val(ch)
+                if v < 0 { return {}, false }
+                chunk[j] = v
+                count += 1
+            } otherwise {
+                chunk[j] = 84
+            }
+            j += 1
+        }
+        if count == 0 { return {}, false }
+
+        mut value i64 = 0
+        mut k i64 = 0
+        mut mul i64 = 52200625
+        for k < 5 {
+            value = value + chunk[k] * mul
+            mul = mul / 85
+            k += 1
+        }
+
+        mut out_bytes i64 = count - 1
+        if count == 5 { out_bytes = 4 }
+        if out_bytes >= 1 { arrays.append(out, cast((value / 16777216) % 256, u8)) }
+        if out_bytes >= 2 { arrays.append(out, cast((value / 65536) % 256, u8)) }
+        if out_bytes >= 3 { arrays.append(out, cast((value / 256) % 256, u8)) }
+        if out_bytes >= 4 { arrays.append(out, cast(value % 256, u8)) }
+
+        i += count
+        if count < 5 { break }
+    }
+    return out, true
+}
+
+do b85_ascii_bytes(s string) -> [u8] {
+    mut out [u8] = {}
+    table string = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+    mut i i64 = 0
+    for i < len(s) {
+        c string = strings.slice(s, i, i + 1)
+        mut j i64 = 0
+        mut found bool = false
+        for j < len(table) {
+            if strings.slice(table, j, j + 1) == c {
+                arrays.append(out, cast(32 + j, u8))
+                found = true
+                break
+            }
+            j += 1
+        }
+        if !found { arrays.append(out, cast(0, u8)) }
+        i += 1
+    }
+    return out
+}
+
+do b85_bytes_eq(a [u8], b [u8]) -> bool {
+    if len(a) != len(b) { return false }
+    mut i i64 = 0
+    for i < len(a) { if a[i] != b[i] { return false } i += 1 }
+    return true
+}
+
+#test
+do test_base85_encode() {
+    assert(base85_encode(b85_ascii_bytes("")) == "", "empty")
+    assert(base85_encode(b85_ascii_bytes("a")) == "@/", "a")
+    assert(base85_encode(b85_ascii_bytes("aa")) == "@:9", "aa")
+}
+
+#test
+do test_base85_roundtrip() {
+    cases [string] = {"", "a", "aa", "aaa", "aaaa", "hello", "base 85"}
+    mut i i64 = 0
+    for i < len(cases) {
+        b [u8] = b85_ascii_bytes(cases[i])
+        enc string = base85_encode(b)
+        mut dec, ok = base85_decode(enc)
+        assert(ok && b85_bytes_eq(dec, b), "rt")
+        i += 1
+    }
+}

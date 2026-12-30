@@ -1,0 +1,65 @@
+// XOR cipher.
+// XORs each byte with a key.
+
+import @arrays
+
+do xor_bytes(text [u8], key u8) -> [u8] {
+    mut out [u8] = {}
+    for_each b in text {
+        arrays.append(out, b bit_xor key)
+    }
+    return out
+}
+
+do bytes_eq(a [u8], b [u8]) -> bool {
+    if len(a) != len(b) { return false }
+    mut i i64 = 0
+    for i < len(a) {
+        if a[i] != b[i] { return false }
+        i += 1
+    }
+    return true
+}
+
+#test
+do test_simple() {
+    text [u8] = {cast(116, u8), cast(101, u8), cast(115, u8), cast(116, u8), cast(32, u8), cast(115, u8), cast(116, u8), cast(114, u8), cast(105, u8), cast(110, u8), cast(103, u8)}
+    ciphered [u8] = xor_bytes(text, cast(32, u8))
+    back [u8] = xor_bytes(ciphered, cast(32, u8))
+    assert(bytes_eq(back, text), "roundtrip")
+}
+
+#test
+do test_every_alphabet_with_space() {
+    text [u8] = {cast(84, u8), cast(104, u8), cast(101, u8), cast(32, u8), cast(113, u8), cast(117, u8), cast(105, u8), cast(99, u8), cast(107, u8), cast(32, u8), cast(98, u8), cast(114, u8), cast(111, u8), cast(119, u8), cast(110, u8), cast(32, u8), cast(102, u8), cast(111, u8), cast(120, u8), cast(32, u8), cast(106, u8), cast(117, u8), cast(109, u8), cast(112, u8), cast(115, u8), cast(32, u8), cast(111, u8), cast(118, u8), cast(101, u8), cast(114, u8), cast(32, u8), cast(116, u8), cast(104, u8), cast(101, u8), cast(32, u8), cast(108, u8), cast(97, u8), cast(122, u8), cast(121, u8), cast(32, u8), cast(100, u8), cast(111, u8), cast(103, u8)}
+    ciphered [u8] = xor_bytes(text, cast(64, u8))
+    back [u8] = xor_bytes(ciphered, cast(64, u8))
+    assert(bytes_eq(back, text), "roundtrip")
+}
+
+#test
+do test_multi_byte() {
+    // UTF-8 bytes for "日本語"
+    text [u8] = {cast(230, u8), cast(151, u8), cast(165, u8), cast(230, u8), cast(156, u8), cast(172, u8), cast(232, u8), cast(170, u8), cast(158, u8)}
+    ciphered [u8] = xor_bytes(text, cast(42, u8))
+    back [u8] = xor_bytes(ciphered, cast(42, u8))
+    assert(bytes_eq(back, text), "roundtrip")
+}
+
+#test
+do test_zero_byte() {
+    text [u8] = {cast(84, u8), cast(104, u8), cast(101, u8), cast(32, u8), cast(113, u8), cast(117, u8), cast(105, u8), cast(99, u8), cast(107, u8)}
+    key u8 = cast(32, u8)
+    ciphered [u8] = xor_bytes(text, key)
+    back [u8] = xor_bytes(ciphered, key)
+    assert(bytes_eq(back, text), "roundtrip")
+}
+
+#test
+do test_invalid_byte() {
+    text [u8] = {cast(84, u8), cast(104, u8), cast(101, u8), cast(32, u8), cast(113, u8)}
+    key u8 = cast(255, u8)
+    ciphered [u8] = xor_bytes(text, key)
+    back [u8] = xor_bytes(ciphered, key)
+    assert(bytes_eq(back, text), "roundtrip")
+}

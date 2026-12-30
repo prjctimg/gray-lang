@@ -1,0 +1,187 @@
+// Gronsfeld cipher.
+// Vigenere-like cipher using digit shifts (0-9).
+
+import @strings
+import @arrays
+
+do is_alpha_g(c string) -> bool {
+    upper string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    lower string = "abcdefghijklmnopqrstuvwxyz"
+    mut i i64 = 0
+    for i < 26 {
+        if strings.slice(upper, i, i + 1) == c { return true }
+        if strings.slice(lower, i, i + 1) == c { return true }
+        i += 1
+    }
+    return false
+}
+
+do is_upper_g(c string) -> bool {
+    upper string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    mut i i64 = 0
+    for i < 26 {
+        if strings.slice(upper, i, i + 1) == c { return true }
+        i += 1
+    }
+    return false
+}
+
+do alpha_index_g(c string) -> i64 {
+    upper string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    lower string = "abcdefghijklmnopqrstuvwxyz"
+    mut i i64 = 0
+    for i < 26 {
+        if strings.slice(upper, i, i + 1) == c { return i }
+        if strings.slice(lower, i, i + 1) == c { return i }
+        i += 1
+    }
+    return -1
+}
+
+do digit_value(c string) -> i64 {
+    digits string = "0123456789"
+    mut i i64 = 0
+    for i < 10 {
+        if strings.slice(digits, i, i + 1) == c { return i }
+        i += 1
+    }
+    return -1
+}
+
+do parse_key(key string) -> ([i64], bool) {
+    if len(key) == 0 { return {}, false }
+    mut out [i64] = {}
+    mut i i64 = 0
+    for i < len(key) {
+        d i64 = digit_value(strings.slice(key, i, i + 1))
+        if d < 0 { return {}, false }
+        arrays.append(out, d)
+        i += 1
+    }
+    return out, true
+}
+
+do gronsfeld_process(text string, key string, forward bool) -> (string, bool) {
+    mut digits, ok = parse_key(key)
+    if !ok { return "", false }
+
+    mut result string = ""
+    mut ki i64 = 0
+    mut i i64 = 0
+    for i < len(text) {
+        c string = strings.slice(text, i, i + 1)
+        if is_alpha_g(c) {
+            shift i64 = digits[ki % len(digits)]
+            idx i64 = alpha_index_g(c)
+            mut nidx i64 = 0
+            if forward {
+                nidx = (idx + shift) % 26
+            } otherwise {
+                nidx = (idx + 26 - (shift % 26)) % 26
+            }
+            if is_upper_g(c) {
+                result = result + strings.slice("ABCDEFGHIJKLMNOPQRSTUVWXYZ", nidx, nidx + 1)
+            } otherwise {
+                result = result + strings.slice("abcdefghijklmnopqrstuvwxyz", nidx, nidx + 1)
+            }
+            ki += 1
+        } otherwise {
+            result = result + c
+        }
+        i += 1
+    }
+    return result, true
+}
+
+do gronsfeld_encrypt(text string, key string) -> (string, bool) {
+    mut result, ok = gronsfeld_process(text, key, true)
+    return result, ok
+}
+
+do gronsfeld_decrypt(text string, key string) -> (string, bool) {
+    mut result, ok = gronsfeld_process(text, key, false)
+    return result, ok
+}
+
+#test
+do test_empty_key_returns_error() {
+    mut _, ok1 = gronsfeld_encrypt("hello", "")
+    assert(!ok1, "enc empty key")
+    mut _, ok2 = gronsfeld_decrypt("hello", "")
+    assert(!ok2, "dec empty key")
+}
+
+#test
+do test_non_digit_key_returns_error() {
+    mut _, ok1 = gronsfeld_encrypt("hello", "12a3")
+    assert(!ok1, "bad key")
+    mut _, ok2 = gronsfeld_decrypt("hello", "abc")
+    assert(!ok2, "bad key2")
+}
+
+#test
+do test_encrypt_basic() {
+    mut r1, ok1 = gronsfeld_encrypt("", "123")
+    assert(ok1 && r1 == "", "empty")
+    mut r2, ok2 = gronsfeld_encrypt("abc", "123")
+    assert(ok2 && r2 == "bdf", "basic")
+    mut r3, ok3 = gronsfeld_encrypt("ABC", "123")
+    assert(ok3 && r3 == "BDF", "upper")
+    mut r4, ok4 = gronsfeld_encrypt("aAbB", "12")
+    assert(ok4 && r4 == "bCcD", "mixed")
+    mut r5, ok5 = gronsfeld_encrypt("a b,c!", "123")
+    assert(ok5 && r5 == "b d,f!", "punct")
+    mut r6, ok6 = gronsfeld_encrypt("abcd", "12")
+    assert(ok6 && r6 == "bddf", "wrap key")
+    mut r7, ok7 = gronsfeld_encrypt("hello", "0")
+    assert(ok7 && r7 == "hello", "zero")
+    mut r8, ok8 = gronsfeld_encrypt("z", "1")
+    assert(ok8 && r8 == "a", "wrap z")
+    mut r9, ok9 = gronsfeld_encrypt("Z", "9")
+    assert(ok9 && r9 == "I", "wrap Z")
+    mut r10, ok10 = gronsfeld_encrypt("Hello, World!", "5")
+    assert(ok10 && r10 == "Mjqqt, Btwqi!", "sentence")
+}
+
+#test
+do test_decrypt_basic() {
+    mut r1, ok1 = gronsfeld_decrypt("", "123")
+    assert(ok1 && r1 == "", "empty")
+    mut r2, ok2 = gronsfeld_decrypt("bdf", "123")
+    assert(ok2 && r2 == "abc", "basic")
+    mut r3, ok3 = gronsfeld_decrypt("BDF", "123")
+    assert(ok3 && r3 == "ABC", "upper")
+    mut r4, ok4 = gronsfeld_decrypt("b d,f!", "123")
+    assert(ok4 && r4 == "a b,c!", "punct")
+    mut r5, ok5 = gronsfeld_decrypt("hello", "0")
+    assert(ok5 && r5 == "hello", "zero")
+    mut r6, ok6 = gronsfeld_decrypt("a", "1")
+    assert(ok6 && r6 == "z", "wrap")
+}
+
+#test
+do test_roundtrip() {
+    plain string = "Hello, World!"
+    key string = "31415"
+    mut enc, ok1 = gronsfeld_encrypt(plain, key)
+    mut dec, ok2 = gronsfeld_decrypt(enc, key)
+    assert(ok1 && ok2 && dec == plain, "roundtrip")
+}
+
+#test
+do test_roundtrip_long() {
+    plain string = "The quick brown fox jumps over the lazy dog."
+    key string = "9876543210"
+    mut enc, ok1 = gronsfeld_encrypt(plain, key)
+    mut dec, ok2 = gronsfeld_decrypt(enc, key)
+    assert(ok1 && ok2 && dec == plain, "long")
+}
+
+#test
+do test_roundtrip_unicode() {
+    plain string = "Rust ⏳ 2024"
+    key string = "42"
+    mut enc, ok1 = gronsfeld_encrypt(plain, key)
+    mut dec, ok2 = gronsfeld_decrypt(enc, key)
+    assert(ok1 && ok2 && dec == plain, "unicode")
+}
